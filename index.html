@@ -2223,11 +2223,12 @@ function ungroup() {
 $('grp').onclick = group;
 $('ungrp').onclick = ungroup;
 // Nhấn chuột với công cụ Chọn cho nhóm/nhiều hình; true = đã xử lý
-function selectDown(x, y, shift) {
+// Alt: chọn một hình riêng trong nhóm thay vì cả nhóm
+function selectDown(x, y, shift, alt) {
   const o = hit(x, y);
   if (shift) {
     if (!o) return true;
-    const m = members(o),
+    const m = alt && o.g ? [o] : members(o),
       base = multi.length ? multi : sel ? members(sel) : [],
       all = m.every(q => base.includes(q));
     multi = all ? base.filter(q => !m.includes(q)) : [...new Set([...base, ...m])];
@@ -2259,11 +2260,18 @@ function selectDown(x, y, shift) {
   }
   multi = [];
   mq = null;
-  if (o?.g) {
+  if (o?.g && !alt) {
     sel = null;
     multi = members(o);
     S.cur = o.l;
     act = {m: 'group', x, y, q: bounds(multi), ps: multi.map(i => structuredClone(i.p))};
+    return true;
+  }
+  if (o?.g && alt) {
+    // Alt + click vào hình trong nhóm: chọn riêng hình đó để kéo / xoay / đổi cỡ
+    sel = o;
+    S.cur = o.l;
+    act = {m: 'move', p: structuredClone(sel.p), x, y};
     return true;
   }
   return false;
@@ -3289,7 +3297,7 @@ cv.onpointerdown = e => {
     return;
   }
   if (tool == 'select') {
-    if (selectDown(x, y, e.shiftKey)) {
+    if (selectDown(x, y, e.shiftKey, e.altKey)) {
       draw();
       showColor();
       return;
@@ -4054,6 +4062,7 @@ const KEYS = [
   ['Ctrl + Z', 'Hoàn tác'],
   ['Ctrl + Shift + Z', 'Làm lại'],
   ['Ctrl + G / Ctrl + Shift + G', 'Nhóm / rã nhóm'],
+  ['Alt + Chọn', 'Chọn một hình riêng trong nhóm thay vì cả nhóm (Shift thêm: chọn từng hình, không cả nhóm)'],
   ['Ctrl + S / Ctrl + O', 'Lưu / mở file .cddraw'],
   ['Ctrl + E', 'Xuất ảnh (PNG / SVG)'],
   ['Ctrl + lăn chuột', 'Zoom'],
