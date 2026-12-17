@@ -24,6 +24,19 @@ QUY TẮC
   - Thêm loại hình: T, DEF, NAME, TYPE, closed, path, pathD/svgItem, toPath, box/hit/bounds
   - Thêm thuộc tính hình: paint, svgItem, toPath (chỉ chép các field được liệt kê), renderProps/renderOpts
   - sc = 1 trên hình: viền (độ lớn nét) scale theo khi resize hình đó hoặc cả nhóm chứa nó
+  - wg/wl/wp/wa trên hình: viền wiggly — biên độ / bước sóng / pha / tốc động (°/giây, 0 = tĩnh)
+  - wj/wn: wiggly paint (line-boil) — biên độ nhiễu ngẫu nhiên mỗi khung và fps nhảy (wigHash/wigF);
+    wa > 0 hoặc wj > 0 chạy theo đồng hồ wigT trong wigTick, chỉ vẽ lại khi cần
+  - Field lưu trữ (S.items, layer, .cddraw, clipboard) giữ ASCII: id = mã duy nhất tự cấp cho mọi hình;
+    nm = tên object tuỳ chọn (chỗ duy nhất được phép tiếng Việt), hiển thị ở bảng Thuộc tính + danh sách nhóm
+  - wf = 1 (khi có wg, hình kín): Tô wiggly — vùng tô lấy chính polyline sóng của viền (canvas beginPath / wiggleFillD SVG)
+  - Layer panel: nút ▸ mở danh sách object của layer (renderLayers + layerOpen runtime Set);
+    click dòng object để chọn hình, rê chuột để viền cam drawHover trên canvas
+  - gr/gs/bgr: gradient — {t:'l'|'r', a:góc°, s:[[pos,'#hex'],...]}; gr tô (hoặc chữ), gs viền, bgr nền canvas
+  - sh/gl: bóng đổ / glow — sh {x,y,b,c,a}; gl {r(radius giãn quầng),b(blur),c,a,p(lớp 1..3)}; canvas: setShadow/glowPass trong paint
+    (áp cho fill+stroke, chữ, ảnh, cả viền wiggly); SVG: svgFxTag feDropShadow + blur SourceGraphic, filter url(#fx+id)
+    click dòng object để chọn hình, rê chuột để viền cam drawHover trên canvas
+  - Xuất GIF (dialog fmt 'gif', renderGif/gifBlob/gifLZW): quay N khung wiggly theo wigT/wigF rồi nén GIF89a thuần JS
   - Công cụ Tẩy (E, DEF/NAME 'erase'): kéo vệt tròn, cắt sống từng đoạn capsule trong lúc kéo
     (eraseStep/eraseCut + eraseCapsule/paperDot → toPaper.subtract); không chọn: mọi hình kín layer mở khoá chồng vệt
   - Lưu trữ: localStorage 've-offline' (S), 've-offline-opts' (tuỳ chọn O); IndexedDB 've-offline'/'img' (ảnh)
@@ -500,6 +513,47 @@ kbd {
   font-size: 13px;
   border-color: var(--ac);
 }
+/* Nhóm layer + danh sách object nằm trong layer */
+.lygrp {
+  margin-top: 4px;
+}
+.ob {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 24px;
+  margin-top: 2px;
+  border-radius: 6px;
+  background: #0000000d;
+  font-size: 12px;
+  line-height: 24px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+.ly.on .ob {
+  background: #ffffff26;
+}
+.ob.on {
+  background: #1aa18b;
+  color: #fff;
+}
+.ob i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+  border-radius: 3px;
+}
+.ob span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 #boolp {
   display: none;
   flex-direction: column;
@@ -765,10 +819,12 @@ kbd {
 
 <!-- Hộp thoại xuất ảnh (openExport / doExport) -->
 <dialog id="dlg"><h3>Xuất ảnh</h3>
-<label>Định dạng<select id="fmt"><option value="png">PNG (ảnh)</option><option value="svg">SVG (vector)</option></select></label>
+<label>Định dạng<select id="fmt"><option value="png">PNG (ảnh)</option><option value="svg">SVG (vector)</option><option value="gif">GIF (wiggly động)</option></select></label>
 <label>Phạm vi<select id="scope"><option value="all">Tất cả (layer đang hiện)</option><option value="layer">Layer hiện tại</option><option value="sel">Các hình đang chọn</option><option value="box">Đúng vùng khoanh</option><option value="each">Mỗi layer 1 file (.zip)</option></select></label>
 <label id="sclL">Cỡ<select id="scl"><option>1</option><option selected>2</option><option>4</option></select></label>
-<label class="row"><input type="checkbox" id="alpha" checked> Không kèm nền canvas</label>
+<label id="gfL1" style="display:none">Số khung GIF<input type="number" id="gfr" min="2" max="48" value="12"></label>
+<label id="gfL2" style="display:none">Thời lượng (ms)<input type="number" id="gms" min="200" max="8000" value="1000"></label>
+<label class="row" id="alpL"><input type="checkbox" id="alpha" checked> Không kèm nền canvas</label>
 <p id="derr" class="err"></p>
 <div class="dbtn"><button id="cancel">Huỷ</button><button id="go" class="pri">Tải về</button></div></dialog>
 
@@ -815,6 +871,13 @@ kbd {
 <div class="panel pop" id="cset"><b>Canvas</b>
 <label><input type="checkbox" id="bgT"> Nền trong suốt</label>
 <label>Màu nền <input type="color" id="bgC"></label>
+<label class="row"><input type="checkbox" id="bgGT"> Nền gradient</label>
+<div id="bgGW" style="display:none">
+<label>Kiểu<select id="bgGTy"><option value="l">Thẳng</option><option value="r">Tròn</option></select></label>
+<label>Góc<input type="number" id="bgGA" min="0" max="360" step="15"></label>
+<label>Màu 1<input type="color" id="bgG1"></label>
+<label>Màu 2<input type="color" id="bgG2"></label>
+</div>
 <div class="hr"></div><b>Ảnh nền (lặp)</b>
 <div class="btns"><button id="bgPick">Chọn ảnh…</button><button id="bgDel">Bỏ ảnh</button></div><input type="file" id="bgFile" accept="image/*" hidden>
 <div id="bgMore">
@@ -917,6 +980,14 @@ function norm() {
     S.items.forEach(o => (o.l = 1));
   }
   if (!S.layers.some(l => l.id == S.cur)) S.cur = S.layers[S.layers.length - 1].id;
+  // id duy nhất cho mọi hình: dùng nội bộ (nối xương, clipboard, .cddraw); field lưu trữ giữ ASCII
+  const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2),
+    seen = new Set();
+  for (const o of S.items) {
+    if (!o.id || seen.has(o.id)) o.id = nid();
+    seen.add(o.id);
+    if (o.nm !== undefined && (typeof o.nm != 'string' || !o.nm.trim())) delete o.nm; // nm = tên object (tuỳ chọn)
+  }
 }
 norm();
 // locked: layer bị khoá? editable: hình chọn/sửa được (layer hiện và không khoá)
@@ -925,13 +996,18 @@ const locked = id => !!S.layers.find(l => l.id == id)?.lock,
 // Hình đang hiển thị, theo thứ tự vẽ từ dưới lên
 const shown = () => S.layers.filter(l => l.vis).flatMap(l => S.items.filter(o => o.l == l.id));
 // ===== Layer =====
-// Dựng lại danh sách layer (layer trên cùng hiện đầu tiên)
+// Dựng lại danh sách layer (layer trên cùng hiện đầu tiên) kèm object của từng layer
+const layerOpen = new Set(); // layer nào đang mở danh sách object (chỉ runtime, không lưu vào S)
+let lHover = null; // object đang rê chuột trong danh sách layer
 function renderLayers() {
   const L = $('llist');
   L.textContent = '';
+  lHover = null;
   [...S.layers].reverse().forEach(l => {
     const i = S.layers.indexOf(l),
+      grp = document.createElement('div'),
       r = document.createElement('div');
+    grp.className = 'lygrp';
     r.className = 'ly' + (l.id == S.cur ? ' on' : '');
     const btn = (t, title, fn, off) => {
       const b = document.createElement('button');
@@ -959,6 +1035,11 @@ function renderLayers() {
       S.layers.splice(i + k, 0, l);
     };
     r.append(
+      btn(layerOpen.has(l.id) ? '▾' : '▸', 'Mở / thu danh sách object của layer', () => {
+        layerOpen.has(l.id) ? layerOpen.delete(l.id) : layerOpen.add(l.id);
+        renderLayers();
+        return false; // chỉ đổi giao diện, không tạo bước hoàn tác
+      }),
       btn(l.vis ? '👁' : '–', 'Ẩn / hiện', () => {
         l.vis = !l.vis;
       }),
@@ -1001,7 +1082,51 @@ function renderLayers() {
       showColor();
     };
     n.ondblclick = () => renameLayer(n, l);
-    L.append(r);
+    grp.append(r);
+    // object của layer, hiện từ trên xuống (đảo thứ tự vẽ); tên object nếu có
+    if (layerOpen.has(l.id)) {
+      const its = S.items.filter(o => o.l == l.id);
+      its.forEach((o, k) => {
+        const d2 = document.createElement('div'),
+          sw = document.createElement('i'),
+          nm = document.createElement('span');
+        d2.className = 'ob' + (sel == o || multi.includes(o) ? ' on' : '');
+        if (o.t != 'img' && o.t != 'text') {
+          sw.style.borderColor = o.c;
+          sw.style.background = o.f || 'transparent';
+        } else sw.style.borderColor = 'var(--mut)';
+        nm.textContent = (o.nm ? o.nm + ' · ' : '') + TYPE[o.t] + ' ' + (its.length - k);
+        nm.title = nm.textContent + (o.nm ? '' : ' — đặt tên trong bảng Thuộc tính');
+        d2.append(sw, nm);
+        d2.onclick = () => {
+          if (act) return;
+          setTool('select');
+          S.cur = o.l;
+          sel = o;
+          multi = [];
+          mq = null;
+          draw();
+          showColor();
+        };
+        d2.onmouseenter = () => {
+          lHover = o;
+          draw();
+        };
+        d2.onmouseleave = () => {
+          if (lHover == o) lHover = null;
+          draw();
+        };
+        grp.append(d2);
+      });
+      if (!its.length) {
+        const e2 = document.createElement('div');
+        e2.className = 'ob';
+        e2.style.opacity = 0.55;
+        e2.textContent = '(trống)';
+        grp.append(e2);
+      }
+    }
+    L.append(grp);
   });
 }
 // Đổi tên layer tại chỗ: Enter/blur lưu, Esc huỷ
@@ -1627,6 +1752,7 @@ async function addImage(file, at) {
   show();
   setTool('select');
   sel = {
+    id: newId(),
     l: S.cur,
     t: 'img',
     img: r.id,
@@ -1657,11 +1783,29 @@ function checker() {
   }
   return ck;
 }
+// ===== Gradient: spec ASCII {t:'l'|'r', a:góc°, s:[[vị trí 0..1,'#hex'],...]} =====
+// Dựng CanvasGradient theo khung b (userSpace của hình / vùng nền)
+function gradOf(c, b, spec) {
+  if (!spec || !Array.isArray(spec.s) || spec.s.length < 2) return null;
+  const cx = b.x + b.w / 2,
+    cy = b.y + b.h / 2;
+  let G;
+  if (spec.t == 'r') G = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(b.w, b.h) / 2 || 1);
+  else {
+    const a = ((spec.a || 0) * Math.PI) / 180,
+      r = Math.hypot(b.w, b.h) / 2 || 1,
+      dx = Math.cos(a) * r,
+      dy = Math.sin(a) * r;
+    G = c.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+  }
+  for (const [p, col] of spec.s) G.addColorStop(Math.min(1, Math.max(0, +p || 0)), col);
+  return G;
+}
 // Vẽ màu nền và ảnh nền lặp lên vùng q (dùng cho cả màn hình và xuất PNG)
 function paintBg(c, q) {
   c.save();
   if (!S.bgT) {
-    c.fillStyle = S.bg;
+    c.fillStyle = S.bgr ? gradOf(c, q, S.bgr) || S.bg : S.bg;
     c.fillRect(q.x, q.y, q.w, q.h);
   }
   const B = S.bgImg,
@@ -1683,6 +1827,14 @@ function syncBg() {
   syncGrid();
   $('bgT').checked = !!S.bgT;
   if (document.activeElement != $('bgC')) $('bgC').value = S.bg;
+  $('bgGT').checked = !!S.bgr;
+  $('bgGW').style.display = S.bgr ? 'block' : 'none';
+  if (S.bgr) {
+    $('bgGTy').value = S.bgr.t == 'r' ? 'r' : 'l';
+    if (document.activeElement != $('bgGA')) $('bgGA').value = S.bgr.a || 0;
+    if (document.activeElement != $('bgG1')) $('bgG1').value = S.bgr.s[0][1];
+    if (document.activeElement != $('bgG2')) $('bgG2').value = S.bgr.s[S.bgr.s.length - 1][1];
+  }
   $('bgMore').style.display = S.bgImg ? 'block' : 'none';
   $('bgDel').disabled = !S.bgImg;
   if (!S.bgImg) return;
@@ -1718,6 +1870,28 @@ $('bgC').oninput = e =>
     S.bgT = false;
   });
 $('bgC').onchange = bgDone;
+// Nền gradient (2 màu + kiểu + góc); gradient đang bật thì thắng màu nền đơn
+$('bgGT').onchange = e => {
+  bgEdit(() => {
+    if (e.target.checked) S.bgr = {t: 'l', a: 0, s: [[0, '#ffffff'], [1, S.bg]]};
+    else delete S.bgr;
+  });
+  bgDone();
+};
+const bgSpec = fn => bgEdit(() => {
+  S.bgr ||= {t: 'l', a: 0, s: [[0, '#ffffff'], [1, S.bg]]};
+  fn(S.bgr);
+});
+$('bgGTy').onchange = e => {
+  bgSpec(G => (G.t = e.target.value));
+  bgDone();
+};
+$('bgGA').oninput = e => bgSpec(G => (G.a = +e.target.value || 0));
+$('bgGA').onchange = bgDone;
+$('bgG1').oninput = e => bgSpec(G => (G.s[0][1] = e.target.value));
+$('bgG1').onchange = bgDone;
+$('bgG2').oninput = e => bgSpec(G => (G.s[G.s.length - 1][1] = e.target.value));
+$('bgG2').onchange = bgDone;
 for (const id in BGK) {
   $(id).oninput = e => bgEdit(() => (S.bgImg[BGK[id]] = +e.target.value));
   $(id).onchange = bgDone;
@@ -1772,6 +1946,236 @@ const TYPE = {
   tri: 'Tam giác',
   text: 'Chữ',
 };
+// ===== Gradient cho hình (bảng Thuộc tính): gr = tô/chữ, gs = viền =====
+// Khối chỉnh gradient của field key trên object o; trả element chèn vào bảng
+function gradBlock(o, key, label) {
+  const w = document.createElement('div');
+  w.className = 'full';
+  w.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:12px';
+  const sp = o[key];
+  let before = null;
+  const touch = fn => {
+      before ??= snap();
+      fn();
+      draw();
+    },
+    done = () => {
+      if (before) {
+        commit(before);
+        before = null;
+      }
+    },
+    lab = (txt, i) => {
+      const l = document.createElement('label');
+      l.style.cssText = 'display:flex;align-items:center;gap:8px';
+      l.append(txt, i);
+      return l;
+    };
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = !!sp;
+  cb.onchange = () => {
+    const b = snap();
+    if (cb.checked) o[key] = {t: 'l', a: 0, s: [[0, o.c || '#222222'], [1, o.f || '#ffffff']]};
+    else delete o[key];
+    commit(b);
+    propObj = null;
+    draw();
+  };
+  const head = lab(label, cb);
+  head.style.flexDirection = 'row';
+  w.append(head);
+  if (!sp) return w;
+  const ty = document.createElement('select');
+  for (const [v, n] of [['l', 'Thẳng'], ['r', 'Tròn']]) ty.add(new Option(n, v));
+  ty.value = sp.t == 'r' ? 'r' : 'l';
+  ty.onchange = () => touch(() => (sp.t = ty.value));
+  w.append(lab('Kiểu', ty));
+  const an = document.createElement('input');
+  an.type = 'number';
+  an.min = 0;
+  an.max = 360;
+  an.step = 15;
+  an.value = sp.a || 0;
+  an.oninput = () => touch(() => (sp.a = +an.value || 0));
+  an.onchange = done;
+  w.append(lab('Góc', an));
+  sp.s.forEach((st, idx) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px';
+    const col = document.createElement('input');
+    col.type = 'color';
+    col.value = st[1];
+    col.oninput = () => touch(() => (st[1] = col.value));
+    col.onchange = done;
+    const pos = document.createElement('input');
+    pos.type = 'range';
+    pos.min = 0;
+    pos.max = 100;
+    pos.value = Math.round((st[0] || 0) * 100);
+    const out = document.createElement('output');
+    out.textContent = pos.value;
+    pos.oninput = () => touch(() => {
+      st[0] = pos.value / 100;
+      out.textContent = pos.value;
+    });
+    pos.onchange = done;
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = 'Bỏ màu này';
+    del.disabled = sp.s.length <= 2;
+    del.onclick = () => {
+      const b = snap();
+      sp.s.splice(idx, 1);
+      commit(b);
+      propObj = null;
+      draw();
+    };
+    row.append(col, pos, out, del);
+    w.append(row);
+  });
+  const add = document.createElement('button');
+  add.textContent = '+ Thêm màu';
+  add.style.cssText = 'border:1px solid var(--ln);background:var(--fld);border-radius:6px;padding:4px 8px;cursor:pointer';
+  add.onclick = () => {
+    const b = snap();
+    sp.s.push([0.5, o.c || '#222222']);
+    sp.s.sort((x, y) => x[0] - y[0]);
+    commit(b);
+    propObj = null;
+    draw();
+  };
+  w.append(add);
+  return w;
+}
+// colA: '#rrggbb' + phần trăm -> rgba() cho bóng/glow
+function colA(hex, pct) {
+  const v = hex || '#000000';
+  return (
+    'rgba(' +
+    [parseInt(v.slice(1, 3), 16) || 0, parseInt(v.slice(3, 5), 16) || 0, parseInt(v.slice(5, 7), 16) || 0, Math.min(1, Math.max(0, (pct ?? 100) / 100))].join(',') +
+    ')'
+  );
+}
+// Áp bóng đổ (sh) lên context hiện hành
+function setShadow(c, sh) {
+  if (!sh) return;
+  c.shadowColor = colA(sh.c, sh.a ?? 40);
+  c.shadowOffsetX = sh.x || 0;
+  c.shadowOffsetY = sh.y || 0;
+  c.shadowBlur = sh.b || 0;
+}
+const clearShadow = c => {
+  c.shadowColor = 'transparent';
+  c.shadowOffsetX = c.shadowOffsetY = c.shadowBlur = 0;
+};
+// Glow: spread() giãn quầng theo radius r trước khi vẽ silhouette kèm shadowBlur
+function glowPass(c, o, draw, spread) {
+  const G = o.gl;
+  if (!G) return;
+  c.save();
+  c.shadowColor = colA(G.c, G.a ?? 70);
+  c.shadowBlur = G.b || 10;
+  c.shadowOffsetX = c.shadowOffsetY = 0;
+  c.globalAlpha *= (G.a ?? 70) / 100;
+  c.fillStyle = c.strokeStyle = G.c;
+  spread?.();
+  for (let i = 0; i < Math.max(1, Math.min(3, G.p || 1)); i++) draw();
+  c.restore();
+  clearShadow(c);
+}
+// Khối UI chung cho shadow / glow trong bảng Thuộc tính
+function fxBlock(o, key, label, make) {
+  const w = document.createElement('div');
+  w.className = 'full';
+  w.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:12px';
+  let before = null;
+  const touch = fn => {
+      before ??= snap();
+      fn();
+      draw();
+    },
+    done = () => {
+      if (before) {
+        commit(before);
+        before = null;
+      }
+    };
+  const sp = o[key],
+    cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = !!sp;
+  cb.onchange = () => {
+    const b = snap();
+    if (cb.checked) o[key] = make();
+    else delete o[key];
+    commit(b);
+    propObj = null;
+    draw();
+  };
+  const head = document.createElement('label');
+  head.style.cssText = 'display:flex;align-items:center;gap:8px';
+  head.append(cb, document.createTextNode(label));
+  w.append(head);
+  if (!sp) return w;
+  const num = (lab, mn, mx, get, set) => {
+    const l = document.createElement('label');
+    l.style.cssText = 'display:flex;align-items:center;gap:8px';
+    const i = document.createElement('input');
+    i.type = 'number';
+    i.min = mn;
+    i.max = mx;
+    i.value = get();
+    i.oninput = () => touch(() => set(+i.value || 0));
+    i.onchange = done;
+    l.append(document.createTextNode(lab), i);
+    w.append(l);
+  };
+  const colr = (lab, get, set) => {
+    const l = document.createElement('label');
+    l.style.cssText = 'display:flex;align-items:center;gap:8px';
+    const i = document.createElement('input');
+    i.type = 'color';
+    i.value = get();
+    i.oninput = () => touch(() => set(i.value));
+    i.onchange = done;
+    l.append(document.createTextNode(lab), i);
+    w.append(l);
+  };
+  const opac = (lab, get, set) => {
+    const l = document.createElement('label');
+    l.style.cssText = 'display:flex;align-items:center;gap:8px';
+    const i = document.createElement('input');
+    i.type = 'range';
+    i.min = 0;
+    i.max = 100;
+    i.value = get();
+    const out = document.createElement('output');
+    out.textContent = i.value;
+    i.oninput = () => touch(() => {
+      set(+i.value);
+      out.textContent = i.value;
+    });
+    i.onchange = done;
+    l.append(document.createTextNode(lab), i, out);
+    w.append(l);
+  };
+  fxRows(sp, {num, colr, opac});
+  return w;
+}
+// Nội dung điều khiển riêng của từng loại hiệu ứng
+function fxRows(sp, ui) {
+  if (sp.x !== undefined) {
+    ui.num('Lệch X', -200, 200, () => sp.x || 0, v => (sp.x = v));
+    ui.num('Lệch Y', -200, 200, () => sp.y || 0, v => (sp.y = v));
+  } else {
+    ui.num('Radius (px)', 0, 100, () => sp.r || 0, v => (sp.r = v));
+    ui.num('Lớp glow', 1, 3, () => sp.p || 1, v => (sp.p = Math.max(1, Math.min(3, v))));
+  }
+  ui.num('Mờ (blur)', 0, 100, () => sp.b || 0, v => (sp.b = v));
+  ui.colr('Màu', () => sp.c || '#000000', v => (sp.c = v));
+  ui.opac('Độ đậm (%)', () => sp.a ?? 50, v => (sp.a = v));
+}
 let propObj = null,
   propBefore = null;
 // Bảng thuộc tính: dựng lại khi sel đổi, nếu không chỉ cập nhật giá trị
@@ -1827,6 +2231,17 @@ function renderProps() {
         if (o.sc && isFinite(o.s)) o.s = Math.max(0.1, o.s * Math.sqrt(Math.abs(fx * fy)));
       };
     field(
+      'Tên object',
+      'text',
+      () => o.nm || '',
+      v => {
+        if (v.trim()) o.nm = v.trim();
+        else delete o.nm;
+        propObj = null; // dựng lại để bảng nhóm hiển thị tên mới
+      },
+      true,
+    );
+    field(
       'X',
       'number',
       () => Math.round(B().x),
@@ -1878,6 +2293,51 @@ function renderProps() {
         },
         true,
       );
+    if (o.t != 'img' && o.t != 'text') {
+      // viền wiggly: wg biên độ, wl bước sóng, wp pha (độ)
+      field(
+        'Viền wiggly',
+        'checkbox',
+        () => !!o.wg,
+        v => {
+          if (v) {
+            o.wg = o.wg || 6;
+            o.wl = o.wl || 24;
+            o.wp = o.wp ?? Math.floor(Math.random() * 360);
+            o.wa = o.wa ?? 90;
+            o.wn = o.wn ?? 12; // fps mặc định cho nhiễu wiggly paint
+            propObj = null; // dựng lại bảng để hiện các ô số của wiggly
+          } else {
+            ['wg', 'wl', 'wp', 'wa', 'wj', 'wn'].forEach(k => delete o[k]);
+            propObj = null;
+          }
+        },
+        true,
+      );
+      if (o.wg) {
+        field('Sóng (biên)', 'number', () => Math.round(o.wg), v => (o.wg = Math.max(0, +v || 0)));
+        field('Bước sóng', 'number', () => Math.round(o.wl || 24), v => (o.wl = Math.max(4, +v || 24)));
+        field('Pha (°)', 'number', () => Math.round(o.wp || 0), v => (o.wp = +v || 0));
+        field('Tốc động (°/giây)', 'number', () => Math.round(o.wa || 0), v => (o.wa = Math.max(0, +v || 0)));
+        field('Nhiễu (wiggly paint)', 'number', () => Math.round(o.wj || 0), v => (o.wj = Math.max(0, +v || 0)));
+        field('FPS nhiễu', 'number', () => Math.round(o.wn || 12), v => (o.wn = Math.max(1, Math.min(60, +v || 12))));
+        if (closed(o))
+          field(
+            'Tô wiggly',
+            'checkbox',
+            () => !!o.wf,
+            v => {
+              if (v) o.wf = 1;
+              else delete o.wf;
+            },
+            true,
+          );
+      }
+    }
+    if (o.t != 'img') el.append(gradBlock(o, 'gr', o.t == 'text' ? 'Gradient chữ' : 'Gradient tô'));
+    if (o.t != 'img' && o.t != 'text') el.append(gradBlock(o, 'gs', 'Gradient viền'));
+    el.append(fxBlock(o, 'sh', 'Bóng đổ (shadow)', () => ({x: 4, y: 4, b: 10, c: '#000000', a: 35})));
+    el.append(fxBlock(o, 'gl', 'Quầng sáng (glow)', () => ({b: 12, r: 0, c: o.c || '#1aa18b', a: 70, p: 1})));
     if (o.t != 'img' && o.t != 'text')
       field(
         'Trong suốt viền (%)',
@@ -2159,7 +2619,8 @@ function outlineOf(o) {
       R.push({pts, z: !!o.z});
     }
   else if (o.t == 'pen' && (o.sm || o.seg) && p.length > 2)
-    R.push({pts: smooth(p, o.seg || 0, o.sm || 0, o.pin), z: false});
+    // nét bút: viền để hở (z), nhưng vùng tô vẫn tự khép như fill() gốc (zf)
+    R.push({pts: smooth(p, o.seg || 0, o.sm || 0, o.pin), z: false, zf: true});
   else R.push({pts: p.map(q => [q[0], q[1]]), z: false});
   return R;
 }
@@ -2167,10 +2628,13 @@ function outlineOf(o) {
 function wigglesOf(o) {
   const amp = +o.wg || 0,
     lam = Math.max(4, +o.wl || 24),
-    ph = ((+o.wp || 0) * Math.PI) / 180;
+    spd = +o.wa || 0,
+    jit = +o.wj || 0,
+    ph = (((+o.wp || 0) + (spd ? wigT * spd : 0)) * Math.PI) / 180,
+    seed = (+o.wp || 0) * 0.37;
   return outlineOf(o)
     .filter(w => w.pts.length > 1)
-    .map(({pts, z}) => {
+    .map(({pts, z, zf}) => {
       // dày hoá đoạn thẳng: chèn điểm mỗi ~lam/5 để sóng đều trên cạnh dài
       const d = [];
       for (let i = 0; i < pts.length - (z ? 0 : 1); i++) {
@@ -2194,15 +2658,22 @@ function wigglesOf(o) {
             tx = q2[0] - a[0],
             ty = q2[1] - a[1],
             T = Math.hypot(tx, ty) || 1,
-            off = amp * Math.sin((2 * Math.PI * s[i]) / w + ph);
-          return [q[0] + (-ty / T) * off, q[1] + (tx / T) * off];
+            off =
+              amp * Math.sin((2 * Math.PI * s[i]) / w + ph) +
+              (spd ? amp * 0.3 * Math.sin((4 * Math.PI * s[i]) / w + 1.7 * ph) : 0),
+            jx = jit ? (wigHash(wigF * 131.7 + i * 7.13 + seed) - 0.5) * 2 * jit : 0,
+            jy = jit ? (wigHash(wigF * 57.3 + i * 11.71 + seed + 5) - 0.5) * 2 * jit : 0;
+          return [q[0] + (-ty / T) * off + jx, q[1] + (tx / T) * off + jy];
         }),
         z,
+        zf,
       };
     });
 }
 // Stroke viền wiggly lên context hiện hành (kiểu nét/màu/dày đã đặt sẵn)
 function wiggle(c, o) {
+  const jw = +o.wj || 0;
+  if (jw) c.lineWidth = o.s * (0.85 + 0.3 * wigHash(wigF * 53.17 + (+o.wp || 0) * 0.11)); // dày nét cũng boil
   for (const w of wigglesOf(o)) {
     c.beginPath();
     w.pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
@@ -2219,6 +2690,44 @@ function wiggleD(o) {
   }
   return d;
 }
+// Thuộc tính d cho vùng TÔ wiggly (polyline kín hoặc tự khép như fill() gốc), song song với wiggle()
+function wiggleFillD(o) {
+  let d = '';
+  for (const w of wigglesOf(o))
+    if (w.z || w.zf) {
+      d += 'M' + w.pts.map(q => fx(q[0]) + ' ' + fx(q[1])).join(' L') + 'Z';
+    }
+  return d;
+}
+// Đồng hồ cho wiggly động: wa trên hình = tốc chạy pha (°/giây); vòng lưới chỉ vẽ lại khi cần
+// (bắt đầu bằng requestAnimationFrame để mọi khai báo cuối script đã khởi tạo xong)
+let wigT = 0,
+  wigF = -1, // khung nhiễu hiện tại của wiggly paint
+  wigT0 = performance.now();
+// hash giả ngẫu nhiên nhưng quyết định được theo (khung, chỉ số điểm) — nhiễu ổn định trong 1 khung
+const wigHash = n => {
+  const v = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const wigTick = () => {
+  wigT = (performance.now() - wigT0) / 1000;
+  if (S?.items) {
+    // hình động: có wiggly và (chạy pha wa hoặc nhiễu wj)
+    const act = shown().filter(o => o.wg && (o.wa || o.wj));
+    if (act.length) {
+      // fps thấp nhất trong các hình nhiễu; wa thuần thì mượt mỗi khung rAF
+      const smooth = act.some(o => o.wa && !o.wj),
+        fps = act.reduce((m, o) => Math.min(m, o.wj ? Math.max(1, +o.wn || 12) : 61), 61),
+        f = Math.floor(wigT * Math.max(1, fps));
+      if (smooth || f != wigF) {
+        wigF = f;
+        draw();
+      }
+    }
+  }
+  requestAnimationFrame(wigTick);
+};
+requestAnimationFrame(wigTick);
 // Vẽ một hình hoàn chỉnh
 function paint(c, o) {
   c.save();
@@ -2228,28 +2737,95 @@ function paint(c, o) {
   c.lineWidth = o.s;
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = c.fillStyle = o.c;
+  if (o.gs) c.strokeStyle = gradOf(c, box(o), o.gs) || o.c;
+  if (o.gr && o.t == 'text') c.fillStyle = gradOf(c, box(o), o.gr) || o.c;
   if (o.t == 'img') {
     const b = box(o),
       im = IMG.get(o.img);
-    if (im?.complete && im.naturalWidth) c.drawImage(im, b.x, b.y, b.w, b.h);
+    if (im?.complete && im.naturalWidth) {
+      if (o.gl)
+        glowPass(
+          c,
+          o,
+          () => c.drawImage(im, b.x, b.y, b.w, b.h),
+          () => {
+            // giãn quầng theo radius: hộp phủ lớn hơn quanh ảnh
+            const R = o.gl.r || 0;
+            if (R > 0) c.fillRect(b.x - R, b.y - R, b.w + 2 * R, b.h + 2 * R);
+          },
+        );
+      setShadow(c, o.sh);
+      c.drawImage(im, b.x, b.y, b.w, b.h);
+      clearShadow(c);
+    }
   } else if (o.t == 'text') {
     const b = box(o);
     c.font = fontOf(o);
     c.textBaseline = 'top';
     c.translate(b.x, b.y);
     c.scale(b.w / (c.measureText(o.txt).width || 1), b.h / 115);
+    if (o.gl)
+      glowPass(
+        c,
+        o,
+        () => c.fillText(o.txt, 0, 0),
+        () => {
+          // giãn quầng theo radius: nét đệm quanh con chữ
+          const R = o.gl.r || 0;
+          if (R > 0) {
+            c.lineWidth = 2 * R;
+            c.lineJoin = 'round';
+            c.strokeText(o.txt, 0, 0);
+          }
+        },
+      );
+    setShadow(c, o.sh);
     c.fillText(o.txt, 0, 0);
+    clearShadow(c);
   } else {
+    if (o.gl)
+      glowPass(
+        c,
+        o,
+        () => {
+          path(c, o);
+          c.fill(o.br ? 'evenodd' : 'nonzero');
+          c.stroke();
+        },
+        () => {
+          // giãn quầng theo radius: viền dày thêm quanh silhouette
+          const R = o.gl.r || 0;
+          if (R > 0) {
+            path(c, o);
+            c.lineWidth = (o.s || 0) + 2 * R;
+            c.stroke();
+          }
+        },
+      );
     path(c, o);
     const A = c.globalAlpha;
-    if (o.f) {
+    setShadow(c, o.sh);
+    if (o.f || o.gr) {
       c.globalAlpha = A * (1 - (o.fa || 0) / 100);
-      c.fillStyle = o.f;
-      c.fill(o.br ? 'evenodd' : 'nonzero');
+      c.fillStyle = o.gr ? gradOf(c, box(o), o.gr) || o.f : o.f;
+      if (o.wf) {
+        // tô wiggly: dựng lại path từ chính các polyline đã sóng của viền (không dùng Path2D)
+        let got = false;
+        c.beginPath();
+        for (const w of wigglesOf(o))
+          if (w.z || w.zf) {
+            w.pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+            c.closePath();
+            got = true;
+          }
+        if (got) c.fill(o.br ? 'evenodd' : 'nonzero');
+        else c.fill(o.br ? 'evenodd' : 'nonzero'); // không dựng được vùng sóng thì tô hình gốc
+      } else c.fill(o.br ? 'evenodd' : 'nonzero');
     }
     c.globalAlpha = A * (1 - (o.sa || 0) / 100);
     if (o.wg) wiggle(c, o);
     else c.stroke();
+    clearShadow(c);
   }
   c.restore();
 }
@@ -2277,6 +2853,7 @@ function draw() {
   drawBones();
   drawSnap();
   drawErase();
+  drawHover();
   if (sel && tool != 'node' && tool != 'bone') {
     const b = box(sel);
     g.save();
@@ -2301,7 +2878,15 @@ function draw() {
 let lastL = '';
 // Chỉ dựng lại danh sách layer khi layers/cur đổi
 function renderLayersSoon() {
-  const k = JSON.stringify([S.layers, S.cur]);
+  // khoá gồm cả danh sách object (id/nm) và lựa chọn hiện tại để bảng layer làm mới kịp
+  const k = JSON.stringify([
+    S.layers,
+    S.cur,
+    S.items.map(o => [o.id, o.nm || 0, o.l]),
+    sel?.id || 0,
+    multi.map(o => o.id),
+    [...layerOpen],
+  ]);
   if (k != lastL) {
     lastL = k;
     propObj = undefined;
@@ -2646,6 +3231,7 @@ function endText(ok) {
       w = (tw(O.text, v) * h) / 115;
     show();
     S.items.push({
+      id: newId(),
       l: S.cur,
       t: 'text',
       txt: v,
@@ -2799,6 +3385,22 @@ function eraseCut(zone) {
     const n = t.t == 'path' ? {l: t.l, t: 'path', c: t.c, s: t.s, a: t.a ?? 100, d: t.d || 0} : {...(makePath({...t, r: 0}) || t)};
     for (const k of ['f', 'fa', 'sa']) if (t[k] !== undefined) n[k] = t[k];
     if (t.sc) n.sc = 1;
+    if (t.nm) n.nm = t.nm;
+    if (t.gr) n.gr = structuredClone(t.gr);
+    if (t.gs) n.gs = structuredClone(t.gs);
+    if (t.sh) n.sh = structuredClone(t.sh);
+    if (t.gl) n.gl = structuredClone(t.gl);
+    if (t.wg) {
+      n.wg = t.wg;
+      n.wl = t.wl ?? 24;
+      n.wp = t.wp || 0;
+      if (t.wa) n.wa = t.wa;
+      if (t.wf) n.wf = 1;
+      if (t.wj) {
+        n.wj = t.wj;
+        n.wn = t.wn ?? 12;
+      }
+    }
     if (t.g) n.g = t.g;
     Object.assign(n, geo, {z: true, r: 0});
     if (!geo.br) delete n.br;
@@ -2821,9 +3423,27 @@ function eraseStep() {
     eraser.i++;
   }
 }
+// Viền cam object đang rê chuột trong danh sách layer (đổi tên/hover dễ tìm hình)
+function drawHover() {
+  if (!lHover || !shown().includes(lHover)) return;
+  g.save();
+  turn(g, lHover);
+  if (lHover.t == 'img' || lHover.t == 'text') {
+    const b = box(lHover);
+    g.setLineDash([6 / V.z, 4 / V.z]);
+    g.strokeStyle = '#fb8c00';
+    g.lineWidth = 2 / V.z;
+    g.strokeRect(b.x, b.y, b.w, b.h);
+  } else {
+    path(g, lHover);
+    g.strokeStyle = '#fb8c00';
+    g.lineWidth = 2.5 / V.z;
+    g.stroke();
+  }
+  g.restore();
+}
 // Xem trước vệt tẩy đỏ trên canvas + con trỏ cọ tròn khi rê chuột
-function drawErase() {
-  if (tool != 'erase') return;
+function drawErase() {  if (tool != 'erase') return;
   g.save();
   g.strokeStyle = 'rgba(229, 57, 53, 0.45)';
   g.lineWidth = O.erase.s;
@@ -2878,7 +3498,7 @@ function renderBool() {
     row.className = 'brow';
     sw.style.borderColor = o.c;
     sw.style.background = o.f || 'transparent';
-    name.textContent = TYPE[o.t] + ' ' + (i + 1);
+    name.textContent = (o.nm ? o.nm + ' · ' : '') + TYPE[o.t] + ' ' + (i + 1);
     const cutBtn = btn('✂', 'Dùng hình này để cắt', bCut.has(o), () => (bCut.has(o) ? bCut.delete(o) : bCut.add(o)));
     if (o === bBase) cutBtn.disabled = true;
     // bật / tắt "viền đổi cỡ theo" cho từng hình (kể cả hình trong nhóm)
@@ -3296,6 +3916,12 @@ function makePath(o) {
     a: o.a ?? 100,
     d: o.d || 0,
     ...(o.sc ? {sc: 1} : {}),
+    ...(o.nm ? {nm: o.nm} : {}),
+    ...(o.gr ? {gr: structuredClone(o.gr)} : {}),
+    ...(o.gs ? {gs: structuredClone(o.gs)} : {}),
+    ...(o.sh ? {sh: structuredClone(o.sh)} : {}),
+    ...(o.gl ? {gl: structuredClone(o.gl)} : {}),
+    ...(o.wg ? {wg: o.wg, wl: o.wl ?? 24, wp: o.wp || 0, ...(o.wa ? {wa: o.wa} : {}), ...(o.wf ? {wf: 1} : {}), ...(o.wj ? {wj: o.wj, wn: o.wn ?? 12} : {})} : {}),
     z,
     k: K,
     p: P.map(v => rot(v[0], v[1], r, cx, cy)),
@@ -3602,6 +4228,7 @@ cv.onpointerdown = e => {
     y = r[1];
   }
   const o = {
+    id: newId(),
     l: S.cur,
     t: tool,
     c: C.c,
@@ -4011,28 +4638,70 @@ function svgItem(o) {
       (o.fb ? ' font-weight="bold"' : '') +
       (o.fi ? ' font-style="italic"' : '') +
       ' fill="' +
-      o.c +
+      (o.gr ? 'url(#gf' + o.id + ')' : o.c) +
       '" opacity="' +
       fx(A) +
+      (o.sh || o.gl ? '" filter="url(#fx' + o.id + ')' : '') +
       '" xml:space="preserve">' +
       esc(o.txt) +
       '</text>'
     );
   }
+  if (o.wg) {
+    // viền wiggly: phần tô giữ hình gốc, viền thay bằng đường sóng (2 phần tử SVG)
+    const fillAt =
+        ' fill="' +
+        (o.gr ? 'url(#gf' + o.id + ')' : o.f || 'none') +
+        (o.br ? '" fill-rule="evenodd' : '') +
+        '" fill-opacity="' +
+        fx(A * (1 - (o.fa || 0) / 100)) +
+        '" opacity="' +
+        fx(A) +
+        '"' +
+        (o.sh || o.gl ? ' filter="url(#fx' + o.id + ')"' : '') +
+        tf,
+      strokeAt =
+        ' fill="none" stroke="' +
+        (o.gs ? 'url(#gs' + o.id + ')' : o.c) +
+        '" stroke-opacity="' +
+        fx(A * (1 - (o.sa || 0) / 100)) +
+        '" stroke-width="' +
+        fx(o.s) +
+        '" stroke-linecap="round" stroke-linejoin="round"' +
+        (o.d ? ' stroke-dasharray="' + fx(o.s * 2.5) + ' ' + fx(o.s * 2) + '"' : '') +
+        (o.sh || o.gl ? ' filter="url(#fx' + o.id + ')"' : '') +
+        tf;
+    let fill;
+    if (o.wf) fill = '<path d="' + wiggleFillD(o) + '"' + fillAt + '/>';
+    else if (o.t == 'rect')
+      fill =
+        '<rect x="' + fx(b.x) + '" y="' + fx(b.y) + '" width="' + fx(b.w) + '" height="' + fx(b.h) + '"' +
+        (o.rd ? ' rx="' + fx(Math.min(o.rd, b.w / 2, b.h / 2)) + '"' : '') + fillAt + '/>';
+    else if (o.t == 'ellipse')
+      fill = '<ellipse cx="' + fx(cx) + '" cy="' + fx(cy) + '" rx="' + fx(b.w / 2) + '" ry="' + fx(b.h / 2) + '"' + fillAt + '/>';
+    else if (o.t == 'tri')
+      fill =
+        '<polygon points="' +
+        fx(cx) + ',' + fx(b.y) + ' ' + fx(b.x + b.w) + ',' + fx(b.y + b.h) + ' ' + fx(b.x) + ',' + fx(b.y + b.h) +
+        '"' + fillAt + '/>';
+    else fill = '<path d="' + pathD(o) + '"' + fillAt + '/>';
+    return fill + '<path d="' + wiggleD(o) + '"' + strokeAt + '/>';
+  }
   const at =
     ' fill="' +
-    (o.f || 'none') +
+    (o.gr ? 'url(#gf' + o.id + ')' : o.f || 'none') +
     (o.br ? '" fill-rule="evenodd' : '') +
     '" fill-opacity="' +
     fx(A * (1 - (o.fa || 0) / 100)) +
     '" stroke="' +
-    o.c +
+    (o.gs ? 'url(#gs' + o.id + ')' : o.c) +
     '" stroke-opacity="' +
     fx(A * (1 - (o.sa || 0) / 100)) +
     '" stroke-width="' +
     fx(o.s) +
     '" stroke-linecap="round" stroke-linejoin="round"' +
     (o.d ? ' stroke-dasharray="' + fx(o.s * 2.5) + ' ' + fx(o.s * 2) + '"' : '') +
+    (o.sh || o.gl ? ' filter="url(#fx' + o.id + ')"' : '') +
     tf;
   if (o.t == 'rect') {
     const r = o.rd ? Math.min(o.rd, b.w / 2, b.h / 2) : 0;
@@ -4085,13 +4754,94 @@ function svgItem(o) {
     );
   return '<path d="' + pathD(o) + '"' + at + '/>';
 }
+// Thẻ gradient SVG cho spec theo khung b (userSpaceOnUse, khớp gradOf trên canvas)
+function svgGradTag(id, spec, b) {
+  const stops = spec.s.map(([p, col]) => '<stop offset="' + fx(p) + '" stop-color="' + col + '"/>').join('');
+  const cx = b.x + b.w / 2,
+    cy = b.y + b.h / 2;
+  if (spec.t == 'r')
+    return (
+      '<radialGradient id="' +
+      id +
+      '" gradientUnits="userSpaceOnUse" cx="' +
+      fx(cx) +
+      '" cy="' +
+      fx(cy) +
+      '" r="' +
+      fx(Math.max(b.w, b.h) / 2 || 1) +
+      '">' +
+      stops +
+      '</radialGradient>'
+    );
+  const a = ((spec.a || 0) * Math.PI) / 180,
+    r = Math.hypot(b.w, b.h) / 2 || 1,
+    dx = Math.cos(a) * r,
+    dy = Math.sin(a) * r;
+  return (
+    '<linearGradient id="' +
+    id +
+    '" gradientUnits="userSpaceOnUse" x1="' +
+    fx(cx - dx) +
+    '" y1="' +
+    fx(cy - dy) +
+    '" x2="' +
+    fx(cx + dx) +
+    '" y2="' +
+    fx(cy + dy) +
+    '">' +
+    stops +
+    '</linearGradient>'
+  );
+}
+// Filter SVG gộp bóng đổ (feDropShadow) + glow (làm mờ SourceGraphic rồi ghép dưới gốc)
+function svgFxTag(o) {
+  const sh = o.sh,
+    gl = o.gl;
+  if (!sh && !gl) return '';
+  let f =
+    '<filter id="fx' + o.id + '" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">';
+  const nodes = [];
+  if (sh)
+    f +=
+      '<feDropShadow dx="' +
+      fx(sh.x || 0) +
+      '" dy="' +
+      fx(sh.y || 0) +
+      '" stdDeviation="' +
+      fx((sh.b || 0) / 2) +
+      '" flood-color="' +
+      sh.c +
+      '" flood-opacity="' +
+      fx((sh.a ?? 40) / 100) +
+      '" result="ds"/>';
+  if (sh) nodes.push('ds');
+  if (gl) {
+    const src = (gl.r || 0) > 0 ? (f += '<feMorphology in="SourceGraphic" operator="dilate" radius="' + fx(gl.r) + '" result="gd"/>', 'gd') : 'SourceGraphic';
+    f += '<feGaussianBlur in="' + src + '" stdDeviation="' + fx((gl.b || 10) / 2) + '" result="gb"/>';
+    nodes.push('gb');
+  }
+  nodes.push('SourceGraphic');
+  f += '<feMerge>' + nodes.map(n => '<feMergeNode in="' + n + '"/>').join('') + '</feMerge></filter>';
+  return f;
+}
+// defs gradient + filter cho mọi hình trong items + nền (khi xuất kèm nền)
+function svgGrads(items, q) {
+  let d = '';
+  for (const o of items) {
+    if (o.gr) d += svgGradTag('gf' + o.id, o.gr, box(o));
+    if (o.gs) d += svgGradTag('gs' + o.id, o.gs, box(o));
+    if (o.sh || o.gl) d += svgFxTag(o);
+  }
+  if (!$('alpha').checked && S.bgr) d += svgGradTag('gbg', S.bgr, q);
+  return d;
+}
 // Blob SVG của vùng q (kèm nền nếu bỏ chọn #alpha)
 function svg(items, q) {
   let defs = '',
     bg = '';
   if (!$('alpha').checked) {
     const R = ' x="' + q.x + '" y="' + q.y + '" width="' + q.w + '" height="' + q.h + '"';
-    if (!S.bgT) bg += '<rect' + R + ' fill="' + S.bg + '"/>';
+    if (!S.bgT) bg += '<rect' + R + ' fill="' + (S.bgr ? 'url(#gbg)' : S.bg) + '"/>';
     const B = S.bgImg,
       im = B && IMG.get(B.id);
     if (im?.complete && im.naturalWidth) {
@@ -4118,6 +4868,7 @@ function svg(items, q) {
       bg += '<rect' + R + ' fill="url(#bgp)" opacity="' + fx(1 - B.t / 100) + '"/>';
     }
   }
+  const gd = svgGrads(items, q);
   return new Blob(
     [
       '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' +
@@ -4133,7 +4884,7 @@ function svg(items, q) {
         ' ' +
         q.h +
         '">\n' +
-        (defs ? '<defs>' + defs + '</defs>\n' : '') +
+        (defs || gd ? '<defs>' + defs + gd + '</defs>\n' : '') +
         bg +
         (bg ? '\n' : '') +
         items.map(svgItem).filter(Boolean).join('\n') +
@@ -4141,6 +4892,175 @@ function svg(items, q) {
     ],
     {type: 'image/svg+xml'},
   );
+}
+// ===== Xuất GIF động (wiggly): palette dùng chung + LZW của GIF89a, thuần JS =====
+// Nén LZW ảnh một kênh (chỉ số màu 0..255) thành chuỗi byte GIF
+function gifLZW(px) {
+  const out = [];
+  let cur = 0,
+    bits = 0,
+    size = 9,
+    next = 258,
+    pendingGrow = false; // tăng code size TRƯỚC code phát kế tiếp (trễ 1 code, khớp decoder)
+  const dict = new Map(),
+    emit = code => {
+      cur |= code << bits;
+      bits += size;
+      while (bits >= 8) {
+        out.push(cur & 255);
+        cur >>>= 8;
+        bits -= 8;
+      }
+    };
+  emit(256); // clear code
+  let pref = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = px[i],
+      key = pref * 256 + k,
+      hit = dict.get(key);
+    if (hit !== undefined) {
+      pref = hit;
+      continue;
+    }
+    emit(pref);
+    if (pendingGrow) {
+      size++;
+      pendingGrow = false;
+    }
+    // insert từ lần phát code ĐẦU (giữ đánh số cụm trùng decoder: mục 258 = cụm hai ký tự đầu);
+    // đầy từ điển (4095 mã, 12 bit) thì ngừng thêm mục — decoder cũng tự bão hoà, không cần clear code
+    if (next < 4095) {
+      dict.set(key, next++);
+      if (next === 1 << size && size < 12) pendingGrow = true;
+    }
+    pref = k;
+  }
+  emit(pref);
+  if (pendingGrow) size++;
+  emit(257); // end of information
+  if (bits > 0) out.push(cur & 255);
+  return out;
+}
+// Ghép các ImageData thành Blob GIF89a lặp vô hạn; delay tính theo ms/khung
+function gifBlob(frames, w, h, delayMs) {
+  // 1) bảng màu chung: histogram theo bucket 5-bit/kênh, lấy trung bình màu thật
+  const hist = new Map();
+  for (const f of frames) {
+    const d = f.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i],
+        gg = d[i + 1],
+        b = d[i + 2],
+        key = ((r >> 3) << 10) | ((gg >> 3) << 5) | (b >> 3);
+      let e = hist.get(key);
+      if (!e) hist.set(key, (e = [0, 0, 0, 0]));
+      e[0]++;
+      e[1] += r;
+      e[2] += gg;
+      e[3] += b;
+    }
+  }
+  const pal = [...hist.values()]
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, 256)
+      .map(e => [Math.round(e[1] / e[0]), Math.round(e[2] / e[0]), Math.round(e[3] / e[0])]),
+    // 2) ánh xạ bucket -> chỉ số màu gần nhất trong palette
+    keyIdx = new Map(),
+    near = key => {
+      let v = keyIdx.get(key);
+      if (v !== undefined) return v;
+      const e = hist.get(key) || [1, 0, 0, 0],
+        r = e[1] / e[0],
+        gg = e[2] / e[0],
+        b = e[3] / e[0];
+      let bi = 0,
+        bd = 1e9;
+      pal.forEach((p, i) => {
+        const d = (p[0] - r) ** 2 + (p[1] - gg) ** 2 + (p[2] - b) ** 2;
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      });
+      keyIdx.set(key, bi);
+      return bi;
+    };
+  // 3) luồng chỉ số màu của từng khung
+  const idx = frames.map(f => {
+    const d = f.data,
+      out = new Uint8Array(w * h);
+    for (let p = 0; p < out.length; p++) {
+      const i = 4 * p,
+        key = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3);
+      out[p] = near(key);
+    }
+    return out;
+  });
+  // 4) ghép byte GIF89a
+  const B = [71, 73, 70, 56, 57, 97],
+    w16 = v => B.push(v & 255, (v >> 8) & 255);
+  w16(w);
+  w16(h);
+  B.push(0xf7, 0, 0); // bảng màu 256 mục
+  for (let i = 0; i < 256; i++) {
+    const p = pal[i] || [0, 0, 0];
+    B.push(p[0], p[1], p[2]);
+  }
+  B.push(0x21, 0xff, 0x0b); // NETSCAPE2.0: lặp vô hạn
+  for (const ch of 'NETSCAPE2.0') B.push(ch.charCodeAt(0));
+  B.push(3, 1, 0, 0, 0);
+  const delay = Math.max(2, Math.round(delayMs / 10)); // đơn vị: 1/100 giây
+  for (const f of idx) {
+    B.push(0x21, 0xf9, 4, 4);
+    w16(delay);
+    B.push(0, 0); // graphic control: giữ khung, không trong suốt
+    B.push(0x2c);
+    w16(0);
+    w16(0);
+    w16(w);
+    w16(h);
+    B.push(0); // image descriptor: không bảng màu cục bộ
+    B.push(8); // LZW min code size
+    const data = gifLZW(f);
+    for (let i = 0; i < data.length; i += 255) B.push(Math.min(255, data.length - i), ...data.slice(i, i + 255));
+    B.push(0);
+  }
+  B.push(0x3b); // trailer
+  return new Blob([new Uint8Array(B)], {type: 'image/gif'});
+}
+// Quay từng khung wiggly trên canvas ẩn rồi ghép GIF; trả Blob
+async function renderGif(items, q) {
+  const N = Math.max(2, Math.min(48, +$('gfr').value || 12)),
+    ms = Math.max(200, Math.min(8000, +$('gms').value || 1000));
+  let k = +$('scl').value;
+  k = Math.min(k, 8192 / q.w, 8192 / q.h, 1400 / Math.max(q.w, q.h)); // kìm cỡ để GIF nhẹ
+  const W = Math.max(1, Math.round(q.w * k)),
+    H = Math.max(1, Math.round(q.h * k)),
+    o = document.createElement('canvas');
+  o.width = W;
+  o.height = H;
+  const c = o.getContext('2d', {willReadFrequently: true}),
+    frames = [],
+    T0 = wigT,
+    F0 = wigF;
+  try {
+    for (let i = 0; i < N; i++) {
+      wigT = (ms / 1000) * (i / N); // pha sin đúng nhịp dài đúng thời lượng
+      wigF = F0 + i; // khung nhiễu wiggly paint nhảy liên tục
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = S.bgT ? '#ffffff' : S.bg; // GIF không có alpha nên nền phải đặc
+      c.fillRect(0, 0, W, H);
+      c.setTransform(k, 0, 0, k, -q.x * k, -q.y * k);
+      paintBg(c, q);
+      items.forEach(it => paint(c, it));
+      frames.push(c.getImageData(0, 0, W, H));
+    }
+  } finally {
+    wigT = T0;
+    wigF = F0;
+    draw();
+  }
+  return gifBlob(frames, W, H, ms / N);
 }
 // Promise Blob PNG của vùng q theo cỡ #scl (cạnh tối đa 8192px)
 function render(items, q) {
@@ -4182,6 +5102,11 @@ async function doExport() {
     all = shown(),
     ext = $('fmt').value == 'svg' ? 'svg' : 'png',
     mk = (it, q) => (ext == 'svg' ? svg(it, q) : render(it, q));
+  if ($('fmt').value == 'gif') {
+    if (v == 'each') return fail('GIF không hỗ trợ tách từng layer; chọn phạm vi khác.');
+    if (!(multi.length ? multi : sel ? [sel] : shown()).some(o => o.wg && (o.wa || o.wj)))
+      return fail('GIF dùng cho hình wiggly động: bật Viền wiggly với Tốc động hoặc Nhiễu > 0.');
+  }
   let items = all,
     q;
   if (v == 'each') {
@@ -4221,7 +5146,11 @@ async function doExport() {
     q = whole(items);
     if (!q) return fail(v == 'sel' ? 'Chưa chọn hình nào.' : 'Chưa có gì để xuất.');
   }
-  save(await mk(items, q), 'ban_ve_' + v + '.' + ext);
+  if ($('fmt').value == 'gif') {
+    save(await renderGif(items, q), 'drawing_' + v + '.gif');
+    return $('dlg').close();
+  }
+  save(await mk(items, q), 'drawing_' + v + '.' + ext);
   $('dlg').close();
 }
 // Mở hộp thoại xuất với giá trị gợi ý
@@ -4233,7 +5162,13 @@ function openExport() {
   $('dlg').showModal();
   fmtSync();
 }
-const fmtSync = () => ($('sclL').style.display = $('fmt').value == 'svg' ? 'none' : '');
+const fmtSync = () => {
+  const f = $('fmt').value;
+  $('sclL').style.display = f == 'svg' ? 'none' : '';
+  $('gfL1').style.display = f == 'gif' ? '' : 'none';
+  $('gfL2').style.display = f == 'gif' ? '' : 'none';
+  $('alpL').style.display = f == 'gif' ? 'none' : ''; // GIF luôn nền đặc
+};
 $('fmt').onchange = fmtSync;
 $('png').onclick = $('exp').onclick = openExport;
 $('cancel').onclick = () => $('dlg').close();
@@ -4243,13 +5178,13 @@ $('go').onclick = doExport;
 async function saveProject() {
   if (act) return;
   closePops();
-  let n = await ask('Lưu bản vẽ', {text: 'Tên file (.cddraw):', input: 'ban_ve', ok: 'Lưu'});
+  let n = await ask('Lưu bản vẽ', {text: 'Tên file (.cddraw):', input: 'drawing', ok: 'Lưu'});
   if (n === null) return;
   n =
     n
       .trim()
       .replace(/\.cddraw$/i, '')
-      .replace(/[\\/:*?"<>|]/g, '_') || 'ban_ve';
+      .replace(/[\\/:*?"<>|]/g, '_') || 'drawing';
   const ids = new Set(S.items.filter(o => o.t == 'img').map(o => o.img));
   if (S.bgImg) ids.add(S.bgImg.id);
   const images = {};
