@@ -723,6 +723,54 @@ body.noui #uitog {
   min-width: 0;
   font-size: 13px;
 }
+#props .psec {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--ln);
+  padding-top: 2px;
+}
+#props .psec > button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  cursor: pointer;
+  border-radius: 6px;
+}
+#props .psec > button:hover {
+  background: var(--hv);
+}
+#props .pbody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px 2px 8px;
+}
+#props .psec.closed > .pbody {
+  display: none;
+}
+#props label.rng {
+  display: grid;
+  grid-template-columns: 1fr 38px;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+#props label.rng input {
+  grid-column: 1;
+  grid-row: 2;
+}
+#props label.rng span {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
 #props input[type='checkbox'] {
   width: auto;
   align-self: flex-start;
@@ -1577,7 +1625,7 @@ function copyItems(e, cut) {
   e.preventDefault();
   const items = S.items.filter(o => L.includes(o)),
     images = {};
-  items.forEach(o => o.img && IMG.get(o.img) && (images[o.img] = IMG.get(o.img).src));
+  items.forEach(o => imgIds(o).forEach(id => IMG.get(id) && (images[id] = IMG.get(id).src)));
   e.clipboardData.setData('text/plain', JSON.stringify({cddrawClip: 1, items, images}));
   pasteN = 0;
   if (cut) {
@@ -2681,6 +2729,149 @@ const TYPE = {
 };
 // ===== Gradient cho hình (bảng Thuộc tính): gr = tô/chữ, gs = viền =====
 // Khối chỉnh gradient của field key trên object o; trả element chèn vào bảng
+// Khối "Texture ảnh": đặt ảnh làm nền của hình đóng (ảnh co giãn/cắt theo hình); với hình ảnh thì chuyển thành hình có texture
+function texBlock(o) {
+  const w = document.createElement('div');
+  w.className = 'full';
+  w.style.cssText = 'display:flex;flex-direction:column;gap:6px;font-size:12px';
+  const lab = (txt, i) => {
+      const l = document.createElement('label');
+      l.style.cssText = 'display:flex;align-items:center;gap:8px';
+      l.append(txt, i);
+      return l;
+    },
+    btn = (t, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t;
+      b.onclick = fn;
+      return b;
+    },
+    redo = b => {
+      commit(b);
+      propObj = null;
+      draw();
+    };
+  if (o.t == 'img') {
+    const ty = document.createElement('select');
+    for (const [v, n] of [['rect', 'Hình chữ nhật'], ['ellipse', 'Hình tròn / elip']]) ty.add(new Option(n, v));
+    w.append(
+      lab('Chuyển thành', ty),
+      btn('Biến ảnh thành texture của hình', () => {
+        const b = snap();
+        o.tx = {id: o.img, m: 'stretch', z: 100, x: 0, y: 0};
+        delete o.img;
+        o.t = ty.value;
+        o.c = C.c;
+        o.s = 2;
+        o.sa = 100; // ẩn viền, chỉ còn texture
+        redo(b);
+      }),
+    );
+    return w;
+  }
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = 'image/*';
+  file.hidden = true;
+  file.onchange = async () => {
+    const r = await storeImage(file.files[0]);
+    file.value = '';
+    if (!r) return;
+    const b = snap();
+    o.tx = {id: r.id, m: o.tx?.m || 'cover', z: o.tx?.z || 100, x: o.tx?.x || 0, y: o.tx?.y || 0};
+    redo(b);
+  };
+  w.append(file, btn(o.tx ? 'Đổi ảnh texture…' : 'Chọn ảnh làm texture…', () => file.click()));
+  const t = o.tx;
+  if (!t) return w;
+  const mg = document.createElement('input');
+  mg.type = 'checkbox';
+  mg.checked = !!t.mg;
+  mg.onchange = () => {
+    const b = snap();
+    if (mg.checked) {
+      meshInit(o);
+      meshObj = o;
+    } else {
+      delete t.mg;
+      if (meshObj === o) meshObj = null;
+    }
+    redo(b);
+  };
+  w.append(lab('Lưới biến dạng (kéo méo ảnh)', mg));
+  if (t.mg) {
+    const nn = document.createElement('select');
+    for (const v of [3, 4, 5, 6, 8]) nn.add(new Option(v + '×' + v + ' điểm', v));
+    nn.value = t.mg.n;
+    nn.onchange = () => {
+      const b = snap();
+      meshInit(o, +nn.value);
+      redo(b);
+    };
+    const ed = btn(meshObj === o ? 'Ẩn điểm lưới' : 'Hiện điểm lưới để kéo', () => {
+      meshObj = meshObj === o ? null : o;
+      propObj = null;
+      draw();
+    });
+    w.append(
+      lab('Mật độ lưới', nn),
+      ed,
+      btn('Đặt lại lưới', () => {
+        const b = snap();
+        delete t.mg;
+        meshInit(o, nn.value | 0);
+        redo(b);
+      }),
+      btn('Gỡ texture', () => {
+        const b = snap();
+        delete o.tx;
+        if (meshObj === o) meshObj = null;
+        redo(b);
+      }),
+    );
+    return w;
+  }
+  const mode = document.createElement('select');
+  for (const [v, n] of [['cover', 'Phủ kín (cắt phần thừa)'], ['fit', 'Vừa khung'], ['stretch', 'Giãn theo hình']]) mode.add(new Option(n, v));
+  mode.value = t.m || 'cover';
+  mode.onchange = () => {
+    const b = snap();
+    t.m = mode.value;
+    redo(b);
+  };
+  w.append(lab('Kiểu phủ', mode));
+  let before = null;
+  for (const [k, n, mn, mx, df] of [['z', 'Phóng to %', 5, 1000, 100], ['x', 'Dịch X %', -500, 500, 0], ['y', 'Dịch Y %', -500, 500, 0]]) {
+    const i = document.createElement('input');
+    i.type = 'number';
+    i.min = mn;
+    i.max = mx;
+    i.step = k == 'z' ? 5 : 1;
+    i.value = Math.round(t[k] ?? df);
+    i.oninput = () => {
+      if (i.value === '' || !isFinite(i.value)) return;
+      before ??= snap();
+      t[k] = Math.min(mx, Math.max(mn, +i.value));
+      draw();
+    };
+    i.onchange = () => {
+      if (before) {
+        commit(before);
+        before = null;
+      }
+    };
+    w.append(lab(n, i));
+  }
+  w.append(
+    btn('Gỡ texture', () => {
+      const b = snap();
+      delete o.tx;
+      redo(b);
+    }),
+  );
+  return w;
+}
 function gradBlock(o, key, label) {
   const w = document.createElement('div');
   w.className = 'full';
@@ -2910,7 +3101,9 @@ function fxRows(sp, ui) {
   ui.opac('Độ đậm (%)', () => sp.a ?? 50, v => (sp.a = v));
 }
 let propObj = null,
-  propBefore = null;
+  propBefore = null,
+  propOpen = lsGet('ve-offline-props', {}), // nhóm nào đang mở trong bảng Thuộc tính
+  propLock = !!lsGet('ve-offline-proplock', false); // khoá tỉ lệ Rộng / Cao
 // Bảng thuộc tính: dựng lại khi sel đổi, nếu không chỉ cập nhật giá trị
 function renderProps() {
   const el = $('props'),
@@ -2924,20 +3117,61 @@ function renderProps() {
     const h = document.createElement('b');
     h.textContent = 'Thuộc tính: ' + TYPE[o.t];
     el.append(h);
+    let host = el; // nơi các trường được thêm vào: el, hoặc thân của nhóm hiện tại
+    // Nhóm gập được; trạng thái mở / đóng nhớ trong localStorage
+    const sect = (key, title, openDef) => {
+      const w = document.createElement('div'),
+        hd = document.createElement('button'),
+        body = document.createElement('div'),
+        set = open => {
+          w.classList.toggle('closed', !open);
+          hd.textContent = (open ? '▾ ' : '▸ ') + title;
+          hd.setAttribute('aria-expanded', open);
+        };
+      w.className = 'psec';
+      body.className = 'pbody';
+      hd.type = 'button';
+      set(propOpen[key] ?? openDef);
+      hd.onclick = () => {
+        const open = w.classList.contains('closed');
+        set(open);
+        propOpen[key] = open;
+        lsSet('ve-offline-props', propOpen);
+      };
+      w.append(hd, body);
+      el.append(w);
+      host = body;
+    };
     const field = (name, type, get, set, full) => {
       const l = document.createElement('label'),
         i = document.createElement(type == 'select' || type == 'textarea' ? type : 'input');
       if (i.tagName == 'INPUT') i.type = type;
       if (full) l.className = 'full';
       l.append(name, i);
+      if (type == 'range') {
+        // thanh trượt 0..100 kèm số hiển thị bên phải
+        i.min = 0;
+        i.max = 100;
+        i.step = 1;
+        const out = document.createElement('span');
+        l.className = 'full rng';
+        l.append(out);
+        i._out = out;
+        i._sync = () => {
+          i.value = get();
+          out.textContent = i.value + '%';
+        };
+      }
       if (type == 'select')
         for (const y of [...S.layers].reverse()) i.add(new Option(y.name + (y.lock ? ' 🔒' : ''), y.id));
       i._get = get;
       if (type == 'checkbox') i.checked = get();
       else i.value = get();
+      i._sync?.();
       i.dataset.p = name;
       const ev = () => {
         if (sel !== o) return;
+        if (i._out) i._out.textContent = i.value + '%';
         const v = type == 'checkbox' ? i.checked : i.value;
         if (type == 'number' && (v === '' || !isFinite(v))) return;
         propBefore ??= snap();
@@ -2953,7 +3187,7 @@ function renderProps() {
           commit(b);
         }
       };
-      el.append(l);
+      host.append(l);
     };
     const B = () => box(o),
       mv = (dx, dy) => (o.p = o.p.map(q => [q[0] + dx, q[1] + dy])),
@@ -2974,6 +3208,10 @@ function renderProps() {
       },
       true,
     );
+    const cl = v => Math.min(100, Math.max(0, v)),
+      shape = o.t != 'img' && o.t != 'text';
+    // ----- Vị trí & kích thước -----
+    sect('pos', 'Vị trí & kích thước', true);
     field(
       'X',
       'number',
@@ -2991,7 +3229,10 @@ function renderProps() {
       'number',
       () => Math.round(B().w),
       v => {
-        if (v >= 1 && B().w) sc(v / B().w, 1);
+        if (v >= 1 && B().w) {
+          const f = v / B().w;
+          sc(f, propLock && B().h ? f : 1);
+        }
       },
     );
     field(
@@ -2999,8 +3240,21 @@ function renderProps() {
       'number',
       () => Math.round(B().h),
       v => {
-        if (v >= 1 && B().h) sc(1, v / B().h);
+        if (v >= 1 && B().h) {
+          const f = v / B().h;
+          sc(propLock && B().w ? f : 1, f);
+        }
       },
+    );
+    field(
+      'Khoá tỉ lệ Rộng / Cao',
+      'checkbox',
+      () => propLock,
+      v => {
+        propLock = !!v;
+        lsSet('ve-offline-proplock', propLock);
+      },
+      true,
     );
     field(
       'Xoay (°)',
@@ -3008,14 +3262,78 @@ function renderProps() {
       () => Math.round(((o.r || 0) * 180) / Math.PI),
       v => (o.r = (v * Math.PI) / 180),
     );
-    const cl = v => Math.min(100, Math.max(0, v));
+    // ----- Chữ -----
+    if (o.t == 'text') {
+      sect('text', 'Chữ', true);
+      field(
+        'Nội dung',
+        'text',
+        () => o.txt,
+        v => {
+          if (!v.trim()) return;
+          o.txt = v;
+          refit(o);
+        },
+        true,
+      );
+      const w = document.createElement('div');
+      w.className = 'full';
+      w.append(fontBar(o));
+      host.append(w);
+    }
+    // ----- Màu & độ trong suốt -----
+    sect('look', 'Màu & trong suốt', true);
     field(
-      'Trong suốt (%)',
-      'number',
+      'Trong suốt',
+      'range',
       () => 100 - (o.a ?? 100),
       v => (o.a = 100 - cl(v)),
+      true,
     );
-    if (o.t != 'img' && o.t != 'text')
+    if (shape)
+      field(
+        'Trong suốt viền',
+        'range',
+        () => o.sa || 0,
+        v => (o.sa = cl(v)),
+        true,
+      );
+    if (closed(o))
+      field(
+        'Trong suốt tô',
+        'range',
+        () => o.fa || 0,
+        v => (o.fa = cl(v)),
+        true,
+      );
+    if (o.t != 'img')
+      field(
+        o.t == 'text' ? 'Màu chữ' : 'Màu viền',
+        'color',
+        () => o.c,
+        v => (o.c = v),
+      );
+    if (closed(o)) {
+      field(
+        'Màu trong',
+        'color',
+        () => o.f || '#ffffff',
+        v => (o.f = v),
+      );
+      field(
+        'Có tô trong',
+        'checkbox',
+        () => !!o.f,
+        v => {
+          if (v) o.f = C.fill;
+          else delete o.f;
+        },
+        true,
+      );
+    }
+    // ----- Viền & sóng -----
+    if (shape) {
+      sect('stroke', 'Viền & sóng', false);
       field(
         'Viền đổi cỡ theo',
         'checkbox',
@@ -3026,7 +3344,6 @@ function renderProps() {
         },
         true,
       );
-    if (o.t != 'img' && o.t != 'text') {
       // viền wiggly: wg biên độ, wl bước sóng, wp pha (độ)
       field(
         'Viền wiggly',
@@ -3067,66 +3384,23 @@ function renderProps() {
           );
       }
     }
-    if (o.t != 'img') el.append(gradBlock(o, 'gr', o.t == 'text' ? 'Gradient chữ' : 'Gradient tô'));
-    if (o.t != 'img' && o.t != 'text') el.append(gradBlock(o, 'gs', 'Gradient viền'));
-    el.append(fxBlock(o, 'sh', 'Bóng đổ (shadow)', () => ({x: 4, y: 4, b: 10, c: '#000000', a: 35})));
-    el.append(fxBlock(o, 'gl', 'Quầng sáng (glow)', () => ({b: 12, r: 0, c: o.c || '#1aa18b', a: 70, p: 1})));
-    if (o.t != 'img' && o.t != 'text')
-      field(
-        'Trong suốt viền (%)',
-        'number',
-        () => o.sa || 0,
-        v => (o.sa = cl(v)),
-      );
-    if (closed(o))
-      field(
-        'Trong suốt tô (%)',
-        'number',
-        () => o.fa || 0,
-        v => (o.fa = cl(v)),
-      );
-    if (o.t != 'img')
-      field(
-        o.t == 'text' ? 'Màu chữ' : 'Màu viền',
-        'color',
-        () => o.c,
-        v => (o.c = v),
-      );
-    if (closed(o)) {
-      field(
-        'Màu trong',
-        'color',
-        () => o.f || '#ffffff',
-        v => (o.f = v),
-      );
-      field(
-        'Có tô trong',
-        'checkbox',
-        () => !!o.f,
-        v => {
-          if (v) o.f = C.fill;
-          else delete o.f;
-        },
-        true,
-      );
+    // ----- Gradient -----
+    if (o.t != 'img') {
+      sect('grad', 'Gradient', false);
+      host.append(gradBlock(o, 'gr', o.t == 'text' ? 'Gradient chữ' : 'Gradient tô'));
+      if (shape) host.append(gradBlock(o, 'gs', 'Gradient viền'));
     }
-    if (o.t == 'text') {
-      field(
-        'Nội dung',
-        'text',
-        () => o.txt,
-        v => {
-          if (!v.trim()) return;
-          o.txt = v;
-          refit(o);
-        },
-        true,
-      );
-      const w = document.createElement('div');
-      w.className = 'full';
-      w.append(fontBar(o));
-      el.append(w);
+    // ----- Texture ảnh -----
+    if (closed(o) || o.t == 'img') {
+      sect('tex', 'Texture ảnh', !!o.tx || o.t == 'img');
+      host.append(texBlock(o));
     }
+    // ----- Bóng đổ & quầng sáng -----
+    sect('fx', 'Bóng đổ & quầng sáng', false);
+    host.append(fxBlock(o, 'sh', 'Bóng đổ (shadow)', () => ({x: 4, y: 4, b: 10, c: '#000000', a: 35})));
+    host.append(fxBlock(o, 'gl', 'Quầng sáng (glow)', () => ({b: 12, r: 0, c: o.c || '#1aa18b', a: 70, p: 1})));
+    // ----- Layer & nối xương -----
+    sect('link', 'Layer & nối xương', true);
     if (o.up)
       field(
         'Khoá nối',
@@ -3246,6 +3520,74 @@ function box(o) {
   const x = Math.min(...xs),
     y = Math.min(...ys);
   return {x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y};
+}
+// ===== Texture ảnh: ảnh được cắt theo đường viền hình và co giãn theo khung hình (o.tx = {id, m, z, x, y}) =====
+// m: 'cover' phủ kín, 'fit' vừa khung, 'stretch' giãn theo khung; z = zoom %, x/y = dịch theo % khung
+const imgIds = o => [o.img, o.tx?.id].filter(Boolean);
+function texRect(tx, im, b) {
+  const iw = im.naturalWidth || 1,
+    ih = im.naturalHeight || 1;
+  let w = b.w,
+    h = b.h;
+  if (tx.m != 'stretch') {
+    const k = (tx.m == 'fit' ? Math.min : Math.max)(b.w / iw, b.h / ih);
+    w = iw * k;
+    h = ih * k;
+  }
+  const z = (tx.z || 100) / 100;
+  w *= z;
+  h *= z;
+  return {x: b.x + (b.w - w) / 2 + ((tx.x || 0) * b.w) / 100, y: b.y + (b.h - h) / 2 + ((tx.y || 0) * b.h) / 100, w, h};
+}
+// ----- Lưới biến dạng (mesh warp) của texture: o.tx.mg = {n, q}; q[j*n+i] = vị trí đích của điểm lưới (i,j), tính theo % khung hình (0..1) -----
+let meshObj = null; // hình đang hiện các điểm lưới để kéo
+function meshInit(o, n = 4) {
+  const b = box(o),
+    im = IMG.get(o.tx.id),
+    r = texRect(o.tx, im?.naturalWidth ? im : {naturalWidth: 1, naturalHeight: 1}, b),
+    q = [];
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) q.push([(r.x + (r.w * i) / (n - 1) - b.x) / (b.w || 1), (r.y + (r.h * j) / (n - 1) - b.y) / (b.h || 1)]);
+  o.tx.mg = {n, q};
+}
+// Vẽ ảnh qua lưới: mỗi ô chia 2 tam giác, ánh xạ affine từ ảnh gốc sang vị trí điểm lưới (nới nhẹ 0.7 để không hở khe)
+function meshDraw(c, im, mg, b) {
+  const n = mg.n,
+    iw = im.naturalWidth,
+    ih = im.naturalHeight,
+    D = (i, j) => [b.x + mg.q[j * n + i][0] * b.w, b.y + mg.q[j * n + i][1] * b.h],
+    S0 = (i, j) => [(iw * i) / (n - 1), (ih * j) / (n - 1)];
+  const tri = (s, d) => {
+    const [x0, y0] = s[0], [x1, y1] = s[1], [x2, y2] = s[2], [u0, v0] = d[0], [u1, v1] = d[1], [u2, v2] = d[2];
+    const det = x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1);
+    if (!det) return;
+    const cx = (u0 + u1 + u2) / 3, cy = (v0 + v1 + v2) / 3;
+    c.save();
+    c.beginPath();
+    d.forEach(([x, y], k) => {
+      const L = Math.hypot(x - cx, y - cy) || 1,
+        X = x + ((x - cx) / L) * 0.7,
+        Y = y + ((y - cy) / L) * 0.7;
+      k ? c.lineTo(X, Y) : c.moveTo(X, Y);
+    });
+    c.closePath();
+    c.clip();
+    c.transform(
+      (u0 * (y1 - y2) + u1 * (y2 - y0) + u2 * (y0 - y1)) / det,
+      (v0 * (y1 - y2) + v1 * (y2 - y0) + v2 * (y0 - y1)) / det,
+      (u0 * (x2 - x1) + u1 * (x0 - x2) + u2 * (x1 - x0)) / det,
+      (v0 * (x2 - x1) + v1 * (x0 - x2) + v2 * (x1 - x0)) / det,
+      (u0 * (x1 * y2 - x2 * y1) + u1 * (x2 * y0 - x0 * y2) + u2 * (x0 * y1 - x1 * y0)) / det,
+      (v0 * (x1 * y2 - x2 * y1) + v1 * (x2 * y0 - x0 * y2) + v2 * (x0 * y1 - x1 * y0)) / det,
+    );
+    c.drawImage(im, 0, 0);
+    c.restore();
+  };
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      tri([S0(i, j), S0(i + 1, j), S0(i, j + 1)], [D(i, j), D(i + 1, j), D(i, j + 1)]);
+      tri([S0(i + 1, j), S0(i + 1, j + 1), S0(i, j + 1)], [D(i + 1, j), D(i + 1, j + 1), D(i, j + 1)]);
+    }
 }
 // Các đường viền của path: [[nút đầu, nút cuối + 1]]; o.br = chỉ số nút bắt đầu đường viền thứ 2 trở đi (lỗ, mảnh rời)
 function contours(o) {
@@ -3448,7 +3790,10 @@ const wigTick = () => {
   wigT = (performance.now() - wigT0) / 1000;
   if (S?.items) {
     // hình động: có wiggly và (chạy pha wa hoặc nhiễu wj)
-    const act = shown().filter(o => o.wg && (o.wa || o.wj));
+    // duyệt thẳng, không tạo mảng trung gian mỗi khung hình
+    const act = [];
+    for (const l of S.layers)
+      if (l.vis) for (const o of S.items) if (o.l == l.id && o.wg && (o.wa || o.wj)) act.push(o);
     if (act.length) {
       // fps thấp nhất trong các hình nhiễu; wa thuần thì mượt mỗi khung rAF
       const smooth = act.some(o => o.wa && !o.wj),
@@ -3557,6 +3902,22 @@ function paint(c, o) {
         else c.fill(o.br ? 'evenodd' : 'nonzero'); // không dựng được vùng sóng thì tô hình gốc
       } else c.fill(o.br ? 'evenodd' : 'nonzero');
     }
+    const tim = o.tx && closed(o) ? IMG.get(o.tx.id) : null,
+      tb = box(o);
+    if (tim?.complete && tim.naturalWidth && tb.w > 0 && tb.h > 0) {
+      // texture ảnh: cắt theo path của hình (trong khung đã xoay), ảnh co giãn theo khung hình
+      c.save();
+      clearShadow(c);
+      c.globalAlpha = A * (1 - (o.fa || 0) / 100);
+      path(c, o);
+      c.clip(o.br ? 'evenodd' : 'nonzero');
+      if (o.tx.mg) meshDraw(c, tim, o.tx.mg, tb);
+      else {
+        const r = texRect(o.tx, tim, tb);
+        c.drawImage(tim, r.x, r.y, r.w, r.h);
+      }
+      c.restore();
+    }
     c.globalAlpha = A * (1 - (o.sa || 0) / 100);
     if (o.wg) wiggle(c, o);
     else c.stroke();
@@ -3564,8 +3925,18 @@ function paint(c, o) {
   }
   c.restore();
 }
-// Vẽ lại toàn bộ: nền, lưới, hình, khung chọn; đồng bộ luôn các bảng UI
+// draw(): gộp nhiều lần gọi trong cùng một khung hình thành đúng một lần vẽ (rAF); drawNow(): vẽ ngay
+let drawQueued = false;
 function draw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => {
+    drawQueued = false;
+    drawNow();
+  });
+}
+// Vẽ lại toàn bộ: nền, lưới, hình, khung chọn; đồng bộ luôn các bảng UI
+function drawNow() {
   const d = devicePixelRatio;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
@@ -3610,19 +3981,41 @@ function draw() {
     g.fill();
     g.restore();
   }
+  if (meshObj && sel === meshObj && sel.tx?.mg && tool == 'select') {
+    // các điểm lưới biến dạng của texture
+    const b = box(sel),
+      {n, q} = sel.tx.mg,
+      P = (i, j) => [b.x + q[j * n + i][0] * b.w, b.y + q[j * n + i][1] * b.h];
+    g.save();
+    turn(g, sel);
+    g.strokeStyle = '#ff7a00';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        if (i < n - 1) (g.moveTo(...P(i, j)), g.lineTo(...P(i + 1, j)));
+        if (j < n - 1) (g.moveTo(...P(i, j)), g.lineTo(...P(i, j + 1)));
+      }
+    g.stroke();
+    g.fillStyle = '#fff';
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        g.beginPath();
+        g.arc(...P(i, j), 5, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+    g.restore();
+  }
 }
 let lastL = '';
 // Chỉ dựng lại danh sách layer khi layers/cur đổi
 function renderLayersSoon() {
   // khoá gồm cả danh sách object (id/nm) và lựa chọn hiện tại để bảng layer làm mới kịp
-  const k = JSON.stringify([
-    S.layers,
-    S.cur,
-    S.items.map(o => [o.id, o.nm || 0, o.l]),
-    sel?.id || 0,
-    multi.map(o => o.id),
-    [...layerOpen],
-  ]);
+  // dựng khoá bằng nối chuỗi (nhẹ hơn nhiều so với JSON.stringify cả mảng lồng nhau mỗi lần vẽ)
+  let k = JSON.stringify(S.layers) + '|' + S.cur + '|' + (sel?.id || 0) + '|' + [...layerOpen].join(',') + '|';
+  for (const o of S.items) k += o.id + '~' + (o.nm || '') + '~' + o.l + ';';
+  k += '|' + multi.map(o => o.id).join(',');
   if (k != lastL) {
     lastL = k;
     propObj = undefined;
@@ -3814,7 +4207,7 @@ function drawBox() {
 }
 // Hiệu ứng viền chạy cho khung khoanh
 setInterval(() => {
-  if (mq) draw();
+  if (mq && tool == 'box' && !document.hidden) draw(); // chỉ khung khoanh mới có viền chạy
 }, 80);
 // pan: tool Kéo, Space + kéo, hoặc chuột giữa
 // ===== Kéo canvas (Space, chuột giữa, công cụ Kéo) =====
@@ -5512,6 +5905,22 @@ cv.onpointerdown = e => {
     return;
   }
   if (tool == 'select') {
+    if (meshObj && sel === meshObj && sel.tx?.mg) {
+      // kéo điểm lưới biến dạng của texture
+      const [lx, ly] = local(sel, x, y),
+        b = box(sel);
+      let k = -1,
+        bd = 14;
+      sel.tx.mg.q.forEach((q, i) => {
+        const d = Math.hypot(b.x + q[0] * b.w - lx, b.y + q[1] * b.h - ly);
+        if (d < bd) (bd = d, (k = i));
+      });
+      if (k >= 0 && b.w > 0 && b.h > 0) {
+        act = {m: 'mesh', k, b};
+        draw();
+        return;
+      }
+    }
     if (selectDown(x, y, e.shiftKey, e.altKey)) {
       draw();
       showColor();
@@ -5561,6 +5970,12 @@ cv.onpointerdown = e => {
 cv.onpointermove = e => {
   if (!act) return;
   let [x, y] = pt(e);
+  if (act.m == 'mesh') {
+    const [lx, ly] = local(sel, x, y);
+    sel.tx.mg.q[act.k] = [(lx - act.b.x) / act.b.w, (ly - act.b.y) / act.b.h];
+    draw();
+    return;
+  }
   if (act.m == 'bone') {
     boneMove(x, y, e.shiftKey);
     draw();
@@ -5911,8 +6326,47 @@ function pathD(o) {
   for (const q of p.slice(1)) d += 'L' + P(q);
   return d;
 }
-// Một hình -> phần tử SVG, tương ứng paint()
+// Một hình -> phần tử SVG; hình có texture ảnh thì thêm ảnh cắt theo hình (clipPath) ngay sau phần tô
 function svgItem(o) {
+  const base = svgItem0(o),
+    im = o.tx && closed(o) ? IMG.get(o.tx.id) : null;
+  if (!base || !im?.src) return base;
+  const b = box(o),
+    cx = b.x + b.w / 2,
+    cy = b.y + b.h / 2,
+    id = 'tc' + o.id,
+    rt = o.r ? ' transform="rotate(' + fx((o.r * 180) / Math.PI) + ' ' + fx(cx) + ' ' + fx(cy) + ')"' : '';
+  const shp =
+    o.t == 'rect'
+      ? '<rect x="' + fx(b.x) + '" y="' + fx(b.y) + '" width="' + fx(b.w) + '" height="' + fx(b.h) + '"' +
+        (o.rd ? ' rx="' + fx(Math.min(o.rd, b.w / 2, b.h / 2)) + '"' : '') + '/>'
+      : o.t == 'ellipse'
+        ? '<ellipse cx="' + fx(cx) + '" cy="' + fx(cy) + '" rx="' + fx(b.w / 2) + '" ry="' + fx(b.h / 2) + '"/>'
+        : o.t == 'tri'
+          ? '<polygon points="' + fx(cx) + ',' + fx(b.y) + ' ' + fx(b.x + b.w) + ',' + fx(b.y + b.h) + ' ' + fx(b.x) + ',' + fx(b.y + b.h) + '"/>'
+          : '<path d="' + pathD(o) + '"' + (o.br ? ' clip-rule="evenodd"' : '') + '/>';
+  let src = im.src,
+    r = b;
+  if (o.tx.mg) {
+    // lưới biến dạng: dựng sẵn ảnh đã méo thành bitmap phủ đúng khung hình
+    const k = Math.min(2, 2048 / Math.max(b.w, b.h, 1)),
+      cvs = document.createElement('canvas');
+    cvs.width = Math.max(1, Math.ceil(b.w * k));
+    cvs.height = Math.max(1, Math.ceil(b.h * k));
+    const cx2 = cvs.getContext('2d');
+    cx2.scale(k, k);
+    cx2.translate(-b.x, -b.y);
+    meshDraw(cx2, im, o.tx.mg, b);
+    src = cvs.toDataURL('image/png');
+  } else r = texRect(o.tx, im, b);
+  return (
+    base +
+    '<g' + rt + '><clipPath id="' + id + '">' + shp + '</clipPath><g clip-path="url(#' + id + ')">' +
+    '<image xlink:href="' + esc(src) + '" x="' + fx(r.x) + '" y="' + fx(r.y) + '" width="' + fx(r.w) + '" height="' + fx(r.h) +
+    '" preserveAspectRatio="none" opacity="' + fx(((o.a ?? 100) / 100) * (1 - (o.fa || 0) / 100)) + '"/></g></g>'
+  );
+}
+function svgItem0(o) {
   const b = box(o),
     cx = b.x + b.w / 2,
     cy = b.y + b.h / 2,
@@ -6572,7 +7026,7 @@ async function saveProject() {
       .trim()
       .replace(/\.cddraw$/i, '')
       .replace(/[\\/:*?"<>|]/g, '_') || 'drawing';
-  const ids = new Set(S.items.filter(o => o.t == 'img').map(o => o.img));
+  const ids = new Set(S.items.flatMap(imgIds));
   if (S.bgImg) ids.add(S.bgImg.id);
   const images = {};
   let miss = 0;
@@ -6635,7 +7089,10 @@ async function openProject(file) {
   }
   const b = snap();
   S = D.state;
-  for (const o of S.items) if (o.t == 'img' && map[o.img]) o.img = map[o.img];
+  for (const o of S.items) {
+    if (o.t == 'img' && map[o.img]) o.img = map[o.img];
+    if (o.tx && map[o.tx.id]) o.tx.id = map[o.tx.id];
+  }
   if (S.bgImg && map[S.bgImg.id]) S.bgImg.id = map[S.bgImg.id];
   norm();
   sel = null;
@@ -6766,8 +7223,10 @@ UIS.hid ||= [];
 UIS.fold ||= [];
 const saveUI = () => lsSet('ve-offline-ui', UIS),
   elsOf = key => MOVABLE.find(m => m[0] == key)[2].map($);
-function clampPos(p) {
-  return [Math.min(Math.max(0, p[0]), innerWidth - 70), Math.min(Math.max(12, p[1]), innerHeight - 40), p[2]];
+// Giới hạn vị trí để bảng (rộng w px) không chạy ra ngoài mép phải / trái; bảng chưa đo được thì chừa tối thiểu 70px
+function clampPos(p, w) {
+  const ew = Math.min(innerWidth, w > 0 ? w : 70);
+  return [Math.min(Math.max(0, p[0]), Math.max(0, innerWidth - ew)), Math.min(Math.max(12, p[1]), innerHeight - 40), p[2]];
 }
 function resetPos(key) {
   for (const el of elsOf(key)) {
@@ -6778,12 +7237,14 @@ function resetPos(key) {
 function applyPos(key) {
   const p = UIS.pos[key];
   if (!p) return resetPos(key);
-  const [x, y, w] = clampPos(p);
+  const w = p[2];
   for (const el of elsOf(key)) {
     el.classList.add('fl');
+    if (IN_RIGHT.includes(el.id) && w) el.style.width = w + 'px'; // đặt bề rộng trước để kẹp theo đúng cỡ
+    const [x, y] = clampPos(p, el.offsetWidth);
     el.style.left = x + 'px';
     el.style.top = y + 'px';
-    if (IN_RIGHT.includes(el.id) && w) el.style.width = w + 'px';
+    gripSync(); // thanh kéo bám theo ngay khi đang kéo bảng
     if (['side', 'layers', 'props', 'boolp'].includes(el.id)) {
       el.style.maxHeight = Math.max(80, innerHeight - y - 12) + 'px';
       el.style.overflowY = 'auto';
@@ -6857,13 +7318,13 @@ for (const [key, , ids] of MOVABLE)
         sx = e.clientX,
         sy = e.clientY;
       dr.onpointermove = m => {
-        UIS.pos[key] = [ox + m.clientX - sx, oy + m.clientY - sy, IN_RIGHT.includes(id) ? r.width : 0];
+        UIS.pos[key] = clampPos([ox + m.clientX - sx, oy + m.clientY - sy, IN_RIGHT.includes(id) ? r.width : 0], r.width);
         applyPos(key);
       };
       dr.onpointerup = dr.onpointercancel = () => {
         dr.onpointermove = dr.onpointerup = dr.onpointercancel = null;
         gp.classList.remove('drag');
-        if (UIS.pos[key]) UIS.pos[key] = clampPos(UIS.pos[key]);
+        if (UIS.pos[key]) UIS.pos[key] = clampPos(UIS.pos[key], r.width);
         saveUI();
       };
     };
@@ -6874,7 +7335,17 @@ for (const [key, , ids] of MOVABLE)
     };
   }
 // Thanh kéo bám theo vị trí thực của bảng (kể cả khi bảng hiện / ẩn hoặc đổi cỡ)
-function gripTick() {
+let gripLast = 0;
+function gripTick(t) {
+  // đo layout tốn kém: chỉ đồng bộ ~6 lần/giây (kéo bảng thì applyPos gọi gripSync ngay)
+  if (t - gripLast > 160) {
+    gripLast = t;
+    gripSync();
+  }
+  requestAnimationFrame(gripTick);
+}
+function gripSync() {
+  if (typeof GRIPS == 'undefined' || !GRIPS.fb) return;
   const noui = document.body.classList.contains('noui');
   for (const G of GRIPS) {
     const vis = !noui && G.el.getClientRects().length > 0;
@@ -6901,7 +7372,6 @@ function gripTick() {
       G.y = y;
     }
   }
-  requestAnimationFrame(gripTick);
 }
 {
   $('pnlist').replaceChildren(
@@ -7186,7 +7656,7 @@ new ResizeObserver(() => {
   cv.height = r.height * d;
   cv.style.width = r.width + 'px';
   cv.style.height = r.height + 'px';
-  draw();
+  drawNow(); // đổi width xoá canvas nên phải vẽ ngay, tránh nhấp nháy
 }).observe($('wrap'));
 setTool('pen');
 </script></html>
