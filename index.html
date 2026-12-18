@@ -351,6 +351,52 @@ kbd {
   background: #1aa18b;
   color: #fff;
 }
+/* ===== Thanh chỉnh sửa (chọn, sửa điểm, xương, khoanh, kéo, tẩy, xoá) ===== */
+#edit {
+  left: 296px;
+  top: 12px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+#edit button {
+  position: relative;
+  width: 42px;
+  height: 40px;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mut);
+}
+#edit button b {
+  font: 20px system-ui;
+  color: var(--fg);
+}
+#edit button i {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font: 600 8px system-ui;
+  opacity: 0.5;
+}
+#edit button:hover {
+  background: var(--hv);
+}
+#edit button.on {
+  background: var(--ac);
+}
+#edit button.on b {
+  color: #fff;
+}
+#edit #del {
+  margin-left: 4px;
+  border-left: 1px solid var(--ln);
+  border-radius: 0 8px 8px 0;
+}
 /* ===== Thanh công cụ bên trái ===== */
 #side {
   left: 12px;
@@ -454,7 +500,7 @@ kbd {
   display: grid;
   place-items: center;
 }
-body.noui :is(#top, #side, #right, #opts, #coord, #groupbar, #nodebar, #jointbar, .pop),
+body.noui :is(#top, #edit, #side, #right, #pal, #opts, #coord, #groupbar, #nodebar, #jointbar, .pop),
 body.noui #zoom > :not(#uitog) {
   display: none !important;
 }
@@ -859,28 +905,52 @@ body.noui #uitog {
 .pgrip {
   position: fixed;
   z-index: 3;
-  width: 38px;
-  height: 10px;
-  border-radius: 6px 6px 0 0;
+  height: 14px;
+  border-radius: 7px 7px 0 0;
   background: var(--ln);
-  cursor: grab;
-  opacity: 0.6;
-  touch-action: none;
+  opacity: 0.65;
   display: none;
-}
-.pgrip::after {
-  content: '';
-  position: absolute;
-  left: 9px;
-  right: 9px;
-  top: 3px;
-  height: 4px;
-  border-top: 2px dotted var(--mut);
+  align-items: stretch;
+  overflow: hidden;
+  user-select: none;
 }
 .pgrip:hover,
 .pgrip.drag {
   opacity: 1;
+}
+.pgrip i {
+  width: 30px;
+  cursor: grab;
+  touch-action: none;
+  background: radial-gradient(circle, var(--mut) 1px, transparent 1.5px) 0 0 / 5px 5px;
+  background-clip: content-box;
+  padding: 4px 6px;
+}
+.pgrip.drag i {
+  cursor: grabbing;
+}
+.pgrip button {
+  border: 0;
+  border-left: 1px solid #0001;
+  background: none;
+  padding: 0;
+  width: 18px;
+  font: 700 10px/14px system-ui;
+  color: var(--mut);
+  cursor: pointer;
+}
+.pgrip button:hover {
   background: var(--ac);
+  color: #fff;
+}
+.panel.fold > * {
+  display: none !important;
+}
+.panel.fold {
+  min-height: 6px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
 }
 .panel.fl {
   transform: none !important;
@@ -930,8 +1000,13 @@ body.noui #uitog {
 
 /* ===== Bảng màu ===== */
 #pal {
+  left: 108px;
+  top: 68px;
   width: 262px;
+  padding: 12px;
+  max-height: calc(100dvh - 80px);
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 #sv {
   width: 100%;
@@ -1087,12 +1162,14 @@ body.noui #uitog {
 <!-- Bên phải: danh sách layer (renderLayers) và thuộc tính (renderProps) -->
 <div id="right"><!-- Bảng Nhóm + Gộp/Cắt khi chọn nhiều hình (renderBool) --><div class="panel" id="boolp"><b>Gộp / Cắt</b><div class="bbtns"><button id="grp" title="Ctrl+G">▣ Nhóm</button><button id="ungrp" title="Ctrl+Shift+G">▢ Rã nhóm</button></div><small>◉ = hình gốc · ✂ bật = dùng để cắt, tắt = gộp vào gốc</small><div id="blist"></div><button id="merge">Merge</button></div><div class="panel" id="layers"><div id="lhead"><button id="laytog"></button><b>Layer</b><button id="ladd" title="Thêm layer">+</button></div><div id="llist"></div></div><div class="panel" id="props"></div></div>
 <!-- Thanh công cụ trái (nút sinh từ T), màu, canvas, xoá -->
+<!-- Thanh chỉnh sửa (nằm trên): Chọn, Sửa điểm, Khoanh, Kéo, Tẩy, Xoá -->
+<div class="panel" id="edit"></div>
 <div class="panel" id="side"><button id="sidetog"></button><span id="tools" style="display:contents"></span>
 <button id="colbtn" title="Màu"><span id="dot"></span>Màu</button>
 <button id="csetbtn" title="Canvas: nền, ảnh nền, lưới"><b>▦</b>Canvas</button>
 <button id="del" title="Xoá hình đã chọn (Delete)"><b>🗑</b>Xoá</button></div>
 <!-- Popup màu: viền / trong hình / nền (showColor, setColor) -->
-<div class="panel pop" id="pal"><div id="tabs"><button data-k="c" class="on">Viền</button><button data-k="f">Trong hình</button><button data-k="bg">Nền ngoài</button></div>
+<div class="panel" id="pal"><div id="tabs"><button data-k="c" class="on">Viền</button><button data-k="f">Trong hình</button><button data-k="bg">Nền ngoài</button></div>
 <canvas id="sv" width="474" height="264"></canvas><input type="range" id="hue" min="0" max="360" step="1">
 <div id="hexrow"><span id="cprev"></span><input id="hex" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button id="eye" title="Lấy màu từ màn hình" style="display:none">💧</button></div>
 <div class="shead"><span>Gần đây</span></div><div id="recent" class="swg"></div>
@@ -1126,7 +1203,7 @@ body.noui #uitog {
 <!-- Popup menu chính -->
 <div class="panel pop" id="menu"><button id="clear">Làm lại từ đầu</button><button id="psave">Lưu file .cddraw (Ctrl+S)</button><button id="popen">Mở file .cddraw (Ctrl+O)</button><input type="file" id="pfile" accept=".cddraw" hidden><button id="png">Xuất ảnh…</button><button id="vexm">Xem vùng xuất</button><button id="pnm">Hiện / ẩn thanh công cụ…</button><button id="keys">Phím tắt</button></div>
 <!-- Popup hiện / ẩn các thanh công cụ -->
-<div class="panel pop" id="pnl"><b>Thanh công cụ</b><div id="pnlist"></div><div class="btns"><button id="pnall">Hiện tất cả</button><button id="pnreset">Đặt lại vị trí</button></div><small>Kéo thanh nhỏ phía trên mỗi bảng để di chuyển; bấm đúp thanh đó để về chỗ cũ.</small></div>
+<div class="panel pop" id="pnl"><b>Thanh công cụ</b><div id="pnlist"></div><div class="btns"><button id="pnall">Hiện tất cả</button><button id="pnreset">Đặt lại vị trí</button></div><small>Thanh nhỏ phía trên mỗi bảng: kéo ⠿ để di chuyển (bấm đúp: về chỗ cũ), ▾ thu gọn / mở rộng, × ẩn bảng.</small></div>
 <!-- Thư viện nhúng sẵn: Paper.js 0.12.18 (core, MIT), chỉ dùng cho Gộp / Cắt. Không sửa, không cần đọc -->
 <script>
 /*!
@@ -1443,16 +1520,22 @@ function setTool(t) {
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t == t));
   draw();
 }
-// Sinh các nút công cụ
+// Sinh các nút công cụ; nhóm chọn / sửa nằm ở thanh chỉnh sửa riêng
+const EDIT_TOOLS = ['select', 'node', 'box', 'hand', 'erase'];
 for (const [t, l, k] of T) {
   const b = document.createElement('button');
   const [ic, nm] = l.split('|');
-  b.innerHTML = '<b>' + ic + '</b>' + nm + '<i>' + k + '</i>';
+  const ed = EDIT_TOOLS.includes(t);
+  b.innerHTML = '<b>' + ic + '</b>' + (ed ? '' : nm) + '<i>' + k + '</i>';
   b.title = nm + ' (' + k + ')';
   b.dataset.t = t;
   b.onclick = () => setTool(t);
-  $('tools').append(b);
+  (ed ? $('edit') : $('tools')).append(b);
 }
+// Nút Xoá chuyển sang thanh chỉnh sửa (chỉ biểu tượng)
+$('del').innerHTML = '<b>🗑</b>';
+$('del').title = 'Xoá hình đã chọn (Delete)';
+$('edit').append($('del'));
 {
   const b = document.createElement('button'),
     i = document.createElement('input');
@@ -6576,12 +6659,12 @@ $('pfile').onchange = e => {
 };
 // ===== Popup, phím tắt, zoom, bàn phím =====
 // Các popup; mỗi lúc chỉ mở một
-const POPS = ['cset', 'pal', 'menu', 'pnl'];
+const POPS = ['cset', 'menu', 'pnl'];
 function closePops() {
   POPS.forEach(i => $(i).classList.remove('open'));
 }
 // Popup mở cạnh nút gọi nó (thanh công cụ có thể bị kéo đi chỗ khác)
-const POPANCHOR = {pal: 'colbtn', cset: 'csetbtn', menu: 'burger', pnl: 'pnlbtn'};
+const POPANCHOR = {cset: 'csetbtn', menu: 'burger', pnl: 'pnlbtn'};
 function placePop(id) {
   const el = $(id),
     a = $(POPANCHOR[id])?.getBoundingClientRect();
@@ -6605,10 +6688,13 @@ function togglePop(id) {
   $(id).classList.toggle('open', !o);
   if (!o) {
     placePop(id);
-    if (id == 'pal') syncPicker(curColor());
   }
 }
-$('colbtn').onclick = () => togglePop('pal');
+// Bảng màu là bảng nổi riêng (không phải popup): nút Màu chỉ ẩn / hiện nó
+$('colbtn').onclick = () => {
+  closePops();
+  setPanelHid('pal', !UIS.hid.includes('pal'));
+};
 $('burger').onclick = () => togglePop('menu');
 $('csetbtn').onclick = () => togglePop('cset');
 // Thu gọn / hiện lại các thanh công cụ; nhớ trạng thái qua lần mở sau
@@ -6662,8 +6748,10 @@ for (const a of [
 // Mỗi bảng có thanh nhỏ phía trên để kéo; bấm đúp thanh đó thì về chỗ cũ. Lưu trong localStorage
 const PN = [
     ['top', 'Thanh trên', ['top']],
-    ['side', 'Công cụ', ['side']],
+    ['edit', 'Chỉnh sửa (chọn, khoanh, kéo, xoá…)', ['edit']],
+    ['side', 'Công cụ vẽ', ['side']],
     ['layers', 'Layer', ['layers']],
+    ['pal', 'Bảng màu', ['pal']],
     ['props', 'Thuộc tính', ['props']],
     ['opts', 'Tuỳ chọn công cụ', ['opts']],
     ['boolp', 'Gộp / Cắt', ['boolp']],
@@ -6675,6 +6763,7 @@ const PN = [
   UIS = lsGet('ve-offline-ui', {pos: {}, hid: []});
 UIS.pos ||= {};
 UIS.hid ||= [];
+UIS.fold ||= [];
 const saveUI = () => lsSet('ve-offline-ui', UIS),
   elsOf = key => MOVABLE.find(m => m[0] == key)[2].map($);
 function clampPos(p) {
@@ -6702,38 +6791,83 @@ function applyPos(key) {
   }
 }
 function applyHid() {
-  for (const [key, , ids] of PN) ids.forEach(i => $(i).classList.toggle('hid', UIS.hid.includes(key)));
+  for (const [key, , ids] of PN)
+    ids.forEach(i => {
+      $(i).classList.toggle('hid', UIS.hid.includes(key));
+      $(i).classList.toggle('fold', UIS.fold.includes(key));
+    });
+}
+function setPanelHid(key, hide) {
+  UIS.hid = UIS.hid.filter(k => k != key);
+  if (hide) UIS.hid.push(key);
+  applyHid();
+  saveUI();
+  const c = document.querySelector('#pnlist input[data-pk=' + key + ']');
+  if (c) c.checked = !hide;
+  if (!hide && key == 'pal') syncPicker(curColor());
+  draw();
 }
 const GRIPS = [];
 for (const [key, , ids] of MOVABLE)
   for (const id of ids) {
     const el = $(id),
-      gp = document.createElement('div');
+      gp = document.createElement('div'),
+      dr = document.createElement('i'),
+      canHide = key != 'zoom',
+      W = canHide ? 66 : 30;
     gp.className = 'pgrip';
-    gp.title = 'Kéo để di chuyển · bấm đúp: về vị trí cũ';
+    gp.dataset.w = W;
+    gp.style.width = W + 'px';
+    dr.title = 'Kéo để di chuyển · bấm đúp: về vị trí cũ';
+    gp.append(dr);
+    if (canHide) {
+      const mk = (t, title, fn) => {
+        const b = document.createElement('button');
+        b.textContent = t;
+        b.title = title;
+        b.onclick = e => {
+          e.stopPropagation();
+          fn();
+        };
+        gp.append(b);
+        return b;
+      };
+      const fb = mk('▾', 'Thu gọn / mở rộng bảng', () => {
+        UIS.fold = UIS.fold.filter(k => k != key);
+        if (!el.classList.contains('fold')) UIS.fold.push(key);
+        applyHid();
+        saveUI();
+      });
+      mk('×', 'Ẩn bảng (bật lại ở nút ⊞)', () => {
+        setPanelHid(key, true);
+        toast('Đã ẩn ' + PN.find(m => m[0] == key)[1] + ' · bật lại ở nút ⊞');
+      });
+      GRIPS.fb ||= [];
+      GRIPS.fb.push([el, fb, key]);
+    }
     document.body.append(gp);
-    GRIPS.push({el, gp, x: NaN, y: NaN, v: ''});
-    gp.onpointerdown = e => {
+    GRIPS.push({el, gp, x: NaN, y: NaN, v: '', W});
+    dr.onpointerdown = e => {
       e.preventDefault();
-      gp.setPointerCapture(e.pointerId);
+      dr.setPointerCapture(e.pointerId);
       gp.classList.add('drag');
       const r = el.getBoundingClientRect(),
         ox = r.left,
         oy = r.top,
         sx = e.clientX,
         sy = e.clientY;
-      gp.onpointermove = m => {
+      dr.onpointermove = m => {
         UIS.pos[key] = [ox + m.clientX - sx, oy + m.clientY - sy, IN_RIGHT.includes(id) ? r.width : 0];
         applyPos(key);
       };
-      gp.onpointerup = gp.onpointercancel = () => {
-        gp.onpointermove = gp.onpointerup = gp.onpointercancel = null;
+      dr.onpointerup = dr.onpointercancel = () => {
+        dr.onpointermove = dr.onpointerup = dr.onpointercancel = null;
         gp.classList.remove('drag');
         if (UIS.pos[key]) UIS.pos[key] = clampPos(UIS.pos[key]);
         saveUI();
       };
     };
-    gp.ondblclick = () => {
+    dr.ondblclick = () => {
       delete UIS.pos[key];
       resetPos(key);
       saveUI();
@@ -6752,12 +6886,14 @@ function gripTick() {
       continue;
     }
     const r = G.el.getBoundingClientRect(),
-      x = Math.round(r.left + r.width / 2 - 19),
-      y = Math.max(0, Math.round(r.top - 10));
+      x = Math.round(r.left + r.width / 2 - G.W / 2),
+      y = Math.max(0, Math.round(r.top - 14));
     if (G.v != 'y') {
-      G.gp.style.display = 'block';
+      G.gp.style.display = 'flex';
       G.v = 'y';
     }
+    const fb = GRIPS.fb.find(f => f[0] == G.el);
+    if (fb) fb[1].textContent = G.el.classList.contains('fold') ? '▸' : '▾';
     if (x != G.x || y != G.y) {
       G.gp.style.left = x + 'px';
       G.gp.style.top = y + 'px';
@@ -6774,13 +6910,7 @@ function gripTick() {
         c = document.createElement('input');
       c.type = 'checkbox';
       c.checked = !UIS.hid.includes(key);
-      c.onchange = () => {
-        UIS.hid = UIS.hid.filter(k => k != key);
-        if (!c.checked) UIS.hid.push(key);
-        applyHid();
-        saveUI();
-        draw();
-      };
+      c.onchange = () => setPanelHid(key, !c.checked);
       c.dataset.pk = key;
       l.append(c, ' ' + name);
       return l;
@@ -6875,6 +7005,7 @@ const KEYS = [
   ...T.map(t => [t[2], t[1].split('|')[1]]),
   ['G', 'Bật / tắt lưới'],
   ['\\', 'Thu gọn / hiện thanh công cụ'],
+  ['Nút Màu', 'Ẩn / hiện bảng màu (bảng nổi, kéo đi đâu cũng được)'],
   ['Thanh kéo trên mỗi bảng', 'Kéo để đặt bảng ở đâu cũng được; bấm đúp để về chỗ cũ. Nút ⊞ (góc phải trên) để ẩn / hiện từng bảng'],
   ['Nút 👁 khung (góc phải trên)', 'Xem vùng xuất: khung ảnh sẽ xuất ra đúng vị trí trên canvas, kèm cỡ pixel'],
   ['Xương', 'Kéo gốc (cam): dời; kéo ngọn: xoay quanh gốc; Alt + kéo: đặt lại khớp'],
