@@ -12,6 +12,7 @@ HÌNH: t = pen|path|line|rect|ellipse|tri|text|img, l = id layer, p = mảng đi
   id, up = {id cha, j khớp cha}: nối xương cha - con (xem follow); lk = khoá nối
   bone = [gốc, ngọn] tỉ lệ theo box (xem joints)
   ik = {on,min,max,stiff,len,lenLock,ref}: IK constraint (min/max độ quanh mốc ref = góc so với xương cha, stiff 100 = chặn cứng, len/lenLock khoá độ dài)
+  pn = [g0,g1]: khớp bị ghim (1) đứng yên khi kéo xương khác trong rig; có ghim thì kéo khớp = giải IK nhiều nhánh (ikDrag)
   r góc xoay (radian, quanh tâm box), g id nhóm, d nét đứt, rd bo góc
   pen: seg, sm (làm mượt), pin (chỉ số điểm giữ nguyên) | text: txt, ff, fb, fi | img: img (id ảnh)
   text/img/rect/ellipse/tri/line: p = 2 điểm đối nhau
@@ -740,19 +741,6 @@ body.noui #uitog {
   flex: 1;
   min-width: 0;
 }
-#sws {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 12px;
-}
-.sw {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #0002;
-  cursor: pointer;
-  padding: 0;
-}
 #tabs {
   display: flex;
   gap: 4px;
@@ -863,6 +851,196 @@ body.noui #uitog {
     display: none;
   }
 }
+
+/* ===== Bảng nổi: kéo thả, ẩn / hiện ===== */
+.hid {
+  display: none !important;
+}
+.pgrip {
+  position: fixed;
+  z-index: 3;
+  width: 38px;
+  height: 10px;
+  border-radius: 6px 6px 0 0;
+  background: var(--ln);
+  cursor: grab;
+  opacity: 0.6;
+  touch-action: none;
+  display: none;
+}
+.pgrip::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  top: 3px;
+  height: 4px;
+  border-top: 2px dotted var(--mut);
+}
+.pgrip:hover,
+.pgrip.drag {
+  opacity: 1;
+  background: var(--ac);
+}
+.panel.fl {
+  transform: none !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0;
+}
+#right .panel.fl {
+  position: fixed;
+}
+.pop.open {
+  z-index: 4;
+}
+#pnl {
+  width: 250px;
+}
+#pnl label {
+  margin-top: 6px;
+}
+#pnl .btns {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+#pnl .btns button {
+  flex: 1;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 7px 4px;
+  cursor: pointer;
+}
+#pnl small {
+  display: block;
+  margin-top: 10px;
+  color: var(--mut);
+  line-height: 1.4;
+}
+#vexp.on {
+  background: var(--ac) !important;
+  color: #fff;
+}
+#zoom button svg {
+  display: block;
+  margin: auto;
+}
+
+/* ===== Bảng màu ===== */
+#pal {
+  width: 262px;
+  overflow-y: auto;
+}
+#sv {
+  width: 100%;
+  height: 132px;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+  display: block;
+}
+#pal #hue {
+  display: block;
+  width: 100%;
+  margin: 10px 0 0;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+#hue::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #0006;
+}
+#hue::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #0006;
+}
+#hexrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0 2px;
+}
+#cprev {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--ln);
+  flex: none;
+  background-image: linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%), linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 5px 5px;
+}
+#hex {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  text-transform: uppercase;
+}
+#hexrow button,
+.shead button {
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+  height: 32px;
+  min-width: 32px;
+}
+.shead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mut);
+  margin: 12px 0 5px;
+}
+.shead button {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+}
+.shead select {
+  font-size: 12px;
+  padding: 2px 4px;
+  max-width: 130px;
+}
+.swg {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+}
+.swg:empty::after {
+  content: 'Chưa có';
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--mut);
+}
+.sw {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  border: 1px solid #0003;
+  cursor: pointer;
+  padding: 0;
+}
+.sw:hover {
+  outline: 2px solid var(--ac);
+  outline-offset: 1px;
+}
+#pal #none {
+  margin-top: 12px;
+}
 </style>
 
 <!-- Hộp thoại xuất ảnh (openExport / doExport) -->
@@ -897,13 +1075,13 @@ body.noui #uitog {
 <!-- Thanh nổi sửa điểm vector (drawNodes, nodeDo) -->
 <div class="panel" id="nodebar"><button data-n="curve">◠ Cong</button><button data-n="sharp">∧ Nhọn</button><button data-n="del">− Xoá điểm</button><button data-n="close">◯ Đóng / mở</button></div>
 <!-- Thanh nổi cho khớp xương đang chọn (drawBones) -->
-<div class="panel" id="jointbar"><b id="jname"></b><button id="joff" title="Di chuyển khớp, hình đứng yên (phím mũi tên: 1px, Shift: 10px)">✥ Chỉnh offset</button><button id="jreset" title="Đưa khớp về vị trí mặc định">↺ Mặc định</button></div>
+<div class="panel" id="jointbar"><b id="jname"></b><button id="joff" title="Di chuyển khớp, hình đứng yên (phím mũi tên: 1px, Shift: 10px)">✥ Chỉnh offset</button><button id="jreset" title="Đưa khớp về vị trí mặc định">↺ Mặc định</button><button id="jpin" title="Ghim khớp: đứng yên khi kéo xương khác trong rig (IK)">📌 Ghim</button></div>
 <!-- Canvas vẽ chính -->
 <div id="wrap"><canvas id="c"></canvas></div>
 <!-- Thanh trên: menu, hoàn tác, làm lại, xuất -->
 <div class="panel" id="top"><button id="burger" title="Menu">☰</button><span id="name">Vẽ offline</span><button id="undo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="redo" title="Làm lại (Ctrl+Shift+Z)">↷</button><button id="exp" title="Xuất ảnh (Ctrl+E)">Xuất</button></div>
 <!-- Nút zoom -->
-<div class="panel" id="zoom"><button id="zo" title="Thu nhỏ">−</button><button id="zr" title="Về 100%">100%</button><button id="zi" title="Phóng to">+</button><button id="uitog"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M7 3v14M7 13h11"/></svg></button></div>
+<div class="panel" id="zoom"><button id="zo" title="Thu nhỏ">−</button><button id="zr" title="Về 100%">100%</button><button id="zi" title="Phóng to">+</button><button id="vexp" title="Xem vùng xuất: khung ảnh sẽ xuất ra đúng vị trí trên canvas"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3"/><circle cx="10" cy="10" r="2.2"/></svg></button><button id="pnlbtn" title="Hiện / ẩn thanh công cụ"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="14" height="6" rx="1.5"/></svg></button><button id="uitog"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M7 3v14M7 13h11"/></svg></button></div>
 <!-- Toạ độ con trỏ -->
 <div class="panel" id="coord">0, 0</div>
 <!-- Bên phải: danh sách layer (renderLayers) và thuộc tính (renderProps) -->
@@ -915,8 +1093,13 @@ body.noui #uitog {
 <button id="del" title="Xoá hình đã chọn (Delete)"><b>🗑</b>Xoá</button></div>
 <!-- Popup màu: viền / trong hình / nền (showColor, setColor) -->
 <div class="panel pop" id="pal"><div id="tabs"><button data-k="c" class="on">Viền</button><button data-k="f">Trong hình</button><button data-k="bg">Nền ngoài</button></div>
-<div id="sws"></div><button id="none">⊘ Không tô</button>
-<label>Màu khác <input type="color" id="col" value="#222222"></label></div>
+<canvas id="sv" width="474" height="264"></canvas><input type="range" id="hue" min="0" max="360" step="1">
+<div id="hexrow"><span id="cprev"></span><input id="hex" maxlength="7" spellcheck="false" placeholder="#RRGGBB"><button id="eye" title="Lấy màu từ màn hình" style="display:none">💧</button></div>
+<div class="shead"><span>Gần đây</span></div><div id="recent" class="swg"></div>
+<div class="shead"><select id="palsel" title="Bảng màu mẫu"></select></div><div id="sws" class="swg"></div>
+<div class="shead"><span>Màu của bạn</span><button id="addsw" title="Lưu màu hiện tại (chuột phải / Alt + bấm: xoá ô)">＋ Lưu</button></div><div id="mine" class="swg"></div>
+<button id="none">⊘ Không tô</button>
+<label>Hộp màu hệ thống <input type="color" id="col" value="#222222"></label></div>
 <!-- Popup canvas: nền, ảnh nền, lưới (syncBg, syncGrid) -->
 <div class="panel pop" id="cset"><b>Canvas</b>
 <label><input type="checkbox" id="bgT"> Nền trong suốt</label>
@@ -941,7 +1124,9 @@ body.noui #uitog {
 <label>Ô lưới X <input type="number" id="grX" min="1" step="1"> Y <input type="number" id="grY" min="1" step="1"></label>
 <small>Khi vẽ bằng Bút, giữ Shift để bắt vào điểm lưới hoặc điểm đầu nét gần nhất (vòng đỏ).</small></div>
 <!-- Popup menu chính -->
-<div class="panel pop" id="menu"><button id="clear">Làm lại từ đầu</button><button id="psave">Lưu file .cddraw (Ctrl+S)</button><button id="popen">Mở file .cddraw (Ctrl+O)</button><input type="file" id="pfile" accept=".cddraw" hidden><button id="png">Xuất ảnh…</button><button id="keys">Phím tắt</button></div>
+<div class="panel pop" id="menu"><button id="clear">Làm lại từ đầu</button><button id="psave">Lưu file .cddraw (Ctrl+S)</button><button id="popen">Mở file .cddraw (Ctrl+O)</button><input type="file" id="pfile" accept=".cddraw" hidden><button id="png">Xuất ảnh…</button><button id="vexm">Xem vùng xuất</button><button id="pnm">Hiện / ẩn thanh công cụ…</button><button id="keys">Phím tắt</button></div>
+<!-- Popup hiện / ẩn các thanh công cụ -->
+<div class="panel pop" id="pnl"><b>Thanh công cụ</b><div id="pnlist"></div><div class="btns"><button id="pnall">Hiện tất cả</button><button id="pnreset">Đặt lại vị trí</button></div><small>Kéo thanh nhỏ phía trên mỗi bảng để di chuyển; bấm đúp thanh đó để về chỗ cũ.</small></div>
 <!-- Thư viện nhúng sẵn: Paper.js 0.12.18 (core, MIT), chỉ dùng cho Gộp / Cắt. Không sửa, không cần đọc -->
 <script>
 /*!
@@ -1379,17 +1564,21 @@ let K = 'c',
   C = {c: '#222222', f: null, fill: '#fdd835'};
 // Loại hình tô được bên trong
 const closed = o => ['rect', 'ellipse', 'tri', 'pen', 'path'].includes(o.t);
+// Màu đang hiển thị theo K và hình đang chọn
+function curColor() {
+  return K == 'bg' ? S.bg : K == 'f' ? (sel ? sel.f : C.f) : sel ? sel.c : C.c;
+}
 // Đồng bộ UI màu theo K và hình đang chọn
 function showColor() {
-  const v = K == 'bg' ? S.bg : K == 'f' ? (sel ? sel.f : C.f) : sel ? sel.c : C.c;
-  if (v) $('col').value = v;
+  const v = curColor();
+  if (v) $('col').value = toHex(v) || $('col').value;
   $('dot').style.background = v || '#fff';
   $('none').style.display = K == 'f' ? 'block' : 'none';
   document.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k == K));
+  syncPicker(v);
 }
-// Áp màu v (null = không tô) theo K cho hình đang chọn hoặc mặc định
-function setColor(v) {
-  const b = snap();
+// Đặt màu v (null = không tô) theo K, chưa ghi lịch sử
+function applyColor(v) {
   if (K == 'bg') {
     S.bg = v;
     S.bgT = false;
@@ -1405,8 +1594,14 @@ function setColor(v) {
     C.c = v;
     if (sel) sel.c = v;
   }
+}
+// Áp màu v (null = không tô) theo K cho hình đang chọn hoặc mặc định
+function setColor(v) {
+  const b = snap();
+  applyColor(v);
   commit(b);
   showColor();
+  if (v) pushRecent(toHex(v));
 }
 document.querySelectorAll('[data-k]').forEach(
   x =>
@@ -1416,15 +1611,222 @@ document.querySelectorAll('[data-k]').forEach(
     }),
 );
 $('none').onclick = () => setColor(null);
-for (const c of ['#222222', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ffffff']) {
+$('col').onchange = e => setColor(e.target.value);
+
+// ----- Bảng màu: ô Sáng-Đậm + thanh Hue + hex, màu gần đây, bảng mẫu, màu của bạn -----
+var pk = {h: 0, s: 0, v: 0.13, b0: null},
+  cx2 = document.createElement('canvas').getContext('2d');
+const lsGet = (k, d) => {
+    try {
+      return JSON.parse(localStorage.getItem(k)) ?? d;
+    } catch (e) {
+      return d;
+    }
+  },
+  lsSet = (k, v) => {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (e) {}
+  },
+  clamp01 = n => Math.min(1, Math.max(0, n));
+// Màu CSS bất kỳ -> #rrggbb
+function toHex(c) {
+  if (!c) return null;
+  cx2.fillStyle = '#000000';
+  cx2.fillStyle = c;
+  const v = cx2.fillStyle;
+  if (v[0] == '#') return v.length == 7 ? v : null;
+  const m = v.match(/[\d.]+/g);
+  return m ? '#' + m.slice(0, 3).map(n => Math.round(+n).toString(16).padStart(2, '0')).join('') : null;
+}
+function hsv2hex(h, s, v) {
+  const f = n => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hex2hsv(x) {
+  const r = parseInt(x.slice(1, 3), 16) / 255,
+    gr = parseInt(x.slice(3, 5), 16) / 255,
+    bl = parseInt(x.slice(5, 7), 16) / 255,
+    M = Math.max(r, gr, bl),
+    d = M - Math.min(r, gr, bl);
+  let h = 0;
+  if (d) h = 60 * (M == r ? ((gr - bl) / d + 6) % 6 : M == gr ? (bl - r) / d + 2 : (r - gr) / d + 4);
+  return {h, s: M ? d / M : 0, v: M};
+}
+function drawSV() {
+  const c = $('sv'),
+    x = c.getContext('2d'),
+    w = c.width,
+    h = c.height;
+  x.fillStyle = hsv2hex(pk.h, 1, 1);
+  x.fillRect(0, 0, w, h);
+  let gr = x.createLinearGradient(0, 0, w, 0);
+  gr.addColorStop(0, '#ffffff');
+  gr.addColorStop(1, '#ffffff00');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, w, h);
+  gr = x.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#00000000');
+  gr.addColorStop(1, '#000000');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, w, h);
+  const px = pk.s * w,
+    py = (1 - pk.v) * h;
+  x.lineWidth = 3;
+  x.strokeStyle = '#0006';
+  x.beginPath();
+  x.arc(px, py, 10, 0, 7);
+  x.stroke();
+  x.lineWidth = 3;
+  x.strokeStyle = '#fff';
+  x.beginPath();
+  x.arc(px, py, 8, 0, 7);
+  x.stroke();
+}
+function syncPicker(v) {
+  const hx = toHex(v);
+  $('cprev').style.backgroundColor = v ? hx : 'transparent';
+  if (hx) {
+    if (hsv2hex(pk.h, pk.s, pk.v) != hx) Object.assign(pk, hex2hsv(hx));
+    $('hex').value = hx;
+  } else $('hex').value = '';
+  $('hue').value = Math.round(pk.h);
+  drawSV();
+}
+// Kéo liên tục: đổi màu ngay, chỉ ghi lịch sử một lần khi thả
+function pickLive(h, s, v) {
+  Object.assign(pk, {h, s, v});
+  const hx = hsv2hex(h, s, v);
+  pk.b0 ||= snap();
+  applyColor(hx);
+  draw();
+  $('hex').value = hx;
+  $('col').value = hx;
+  $('dot').style.background = hx;
+  $('cprev').style.backgroundColor = hx;
+  $('hue').value = Math.round(h);
+  drawSV();
+}
+function pickEnd() {
+  if (!pk.b0) return;
+  const b = pk.b0;
+  pk.b0 = null;
+  commit(b);
+  showColor();
+  pushRecent(toHex(curColor()));
+}
+{
+  const sv = $('sv'),
+    at = e => {
+      const r = sv.getBoundingClientRect();
+      pickLive(pk.h, clamp01((e.clientX - r.left) / r.width), 1 - clamp01((e.clientY - r.top) / r.height));
+    };
+  sv.onpointerdown = e => {
+    sv.setPointerCapture(e.pointerId);
+    at(e);
+    sv.onpointermove = at;
+  };
+  sv.onpointerup = sv.onpointercancel = () => {
+    sv.onpointermove = null;
+    pickEnd();
+  };
+  $('hue').oninput = e => pickLive(+e.target.value, pk.s, pk.v);
+  $('hue').onchange = pickEnd;
+  $('hex').onchange = e => {
+    let t = e.target.value.trim().replace(/^#?/, '#');
+    if (/^#[0-9a-f]{3}$/i.test(t)) t = '#' + [...t.slice(1)].map(c => c + c).join('');
+    if (/^#[0-9a-f]{6}$/i.test(t)) setColor(t.toLowerCase());
+    else showColor();
+  };
+  if (window.EyeDropper) {
+    $('eye').style.display = '';
+    $('eye').onclick = async () => {
+      try {
+        setColor((await new EyeDropper().open()).sRGBHex);
+      } catch (e) {}
+    };
+  }
+}
+// Bảng mẫu
+const hsl = (h, s, l) => toHex(`hsl(${h} ${s}% ${l}%)`),
+  HUE12 = [0, 30, 50, 90, 150, 180, 210, 240, 270, 300, 330, 345],
+  PALS = {
+    'Sắc độ': () => [
+      ...Array.from({length: 12}, (_, i) => hsl(0, 0, Math.round((i / 11) * 100))),
+      ...[88, 72, 56, 42, 28].flatMap(l => HUE12.map(h => hsl(h, 78, l))),
+    ],
+    'Cơ bản': () => [
+      '#000000', '#2b2f33', '#434343', '#666666', '#999999', '#cccccc', '#e8e8e8', '#ffffff', '#f5f0e6', '#d7ccc8', '#8d6e63', '#4e342e',
+      '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a', '#00acc1', '#7cb342', '#ffb300', '#5e35b1', '#3949ab',
+    ],
+    Pastel: () => [
+      ...HUE12.map(h => hsl(h, 80, 90)),
+      ...HUE12.map(h => hsl(h, 70, 80)),
+      ...HUE12.map(h => hsl(h, 55, 70)),
+    ],
+    'Rực rỡ': () => [...HUE12.map(h => hsl(h, 100, 62)), ...HUE12.map(h => hsl(h, 100, 50)), ...HUE12.map(h => hsl(h, 95, 38))],
+    'Da & đất': () => [
+      '#fff1e6', '#fde0cf', '#f6c9a8', '#e8a87c', '#d08b5b', '#b0693d', '#8d4b2a', '#6b3a1f', '#4a2a16', '#2e1a0e', '#f5deb3', '#deb887',
+      '#c19a6b', '#a0785a', '#7b5e3b', '#556b2f', '#6b8e23', '#8fbc8f', '#2f4f4f', '#708090', '#b0c4de', '#bc8f8f', '#cd5c5c', '#8b0000',
+    ],
+  };
+var recent = lsGet('ve-offline-recent', []),
+  mine = lsGet('ve-offline-mine', []),
+  palName = lsGet('ve-offline-pal', Object.keys(PALS)[0]);
+if (!PALS[palName]) palName = Object.keys(PALS)[0];
+function swBtn(c, fn, rm) {
   const b = document.createElement('button');
   b.className = 'sw';
   b.style.background = c;
   b.title = c;
-  b.onclick = () => setColor(c);
-  $('sws').append(b);
+  b.onclick = e => (rm && e.altKey ? rm() : fn());
+  if (rm)
+    b.oncontextmenu = e => {
+      e.preventDefault();
+      rm();
+    };
+  return b;
 }
-$('col').onchange = e => setColor(e.target.value);
+function renderSw() {
+  $('sws').replaceChildren(...PALS[palName]().map(c => swBtn(c, () => setColor(c))));
+  $('recent').replaceChildren(...recent.map(c => swBtn(c, () => setColor(c))));
+  $('mine').replaceChildren(
+    ...mine.map(c =>
+      swBtn(
+        c,
+        () => setColor(c),
+        () => {
+          mine = mine.filter(x => x != c);
+          lsSet('ve-offline-mine', mine);
+          renderSw();
+        },
+      ),
+    ),
+  );
+}
+function pushRecent(hx) {
+  if (!hx) return;
+  recent = [hx, ...recent.filter(c => c != hx)].slice(0, 12);
+  lsSet('ve-offline-recent', recent);
+  renderSw();
+}
+$('palsel').replaceChildren(...Object.keys(PALS).map(n => new Option(n, n, false, n == palName)));
+$('palsel').onchange = e => {
+  palName = e.target.value;
+  lsSet('ve-offline-pal', palName);
+  renderSw();
+};
+$('addsw').onclick = () => {
+  const hx = toHex(curColor());
+  if (!hx || mine.includes(hx)) return;
+  mine = [hx, ...mine].slice(0, 36);
+  lsSet('ve-offline-mine', mine);
+  renderSw();
+};
+renderSw();
 // ===== Tuỳ chọn công cụ và font chữ =====
 // Danh sách font [tên, chuỗi CSS font-family]
 const FONTS = [
@@ -3094,6 +3496,7 @@ function draw() {
   drawGrid();
   if (tool == 'select') mq = multi.length ? bounds(multi) : null;
   shown().forEach(o => paint(g, o));
+  drawExportFrame();
   renderLayersSoon();
   renderOpts();
   renderProps();
@@ -3553,7 +3956,7 @@ function merge() {
   if (!geo) return toast('Kết quả rỗng, giữ nguyên các hình');
   const n = {...(makePath({...base, r: 0}) || base), ...geo, l: base.l, z: true, r: 0};
   delete n.g;
-  for (const k of ['id', 'up', 'lk', 'ik']) if (base[k]) n[k] = base[k];
+  for (const k of ['id', 'up', 'lk', 'ik', 'pn']) if (base[k]) n[k] = base[k];
   n.bone = joints(base).map(q => toBone(n, ...q));
   if (!geo.br) delete n.br;
   const b = snap();
@@ -3726,7 +4129,7 @@ function erasedItem(t, geo, z, keep) {
     if (t[k] !== undefined) n[k] = structuredClone(t[k]);
   Object.assign(n, geo, {z, r: 0});
   if (keep) {
-    for (const k of ['id', 'up', 'lk', 'ik']) if (t[k]) n[k] = structuredClone(t[k]);
+    for (const k of ['id', 'up', 'lk', 'ik', 'pn']) if (t[k]) n[k] = structuredClone(t[k]);
     n.bone = joints(t).map(q => toBone(n, ...q));
   } else n.id = newId();
   return n;
@@ -3792,7 +4195,7 @@ function eraseCut(pts, r, taken) {
       for (const P of pieces) out.push(bare(fromStroke(P), P.closed));
       if (out.length) {
         // mảnh đầu tiên thừa hưởng id và nối xương của hình gốc
-        for (const k of ['id', 'up', 'lk', 'ik']) if (t[k]) out[0][k] = structuredClone(t[k]);
+        for (const k of ['id', 'up', 'lk', 'ik', 'pn']) if (t[k]) out[0][k] = structuredClone(t[k]);
         out[0].bone = joints(t).map(v => toBone(out[0], ...v));
       }
       if (taken) {
@@ -4005,8 +4408,9 @@ function toBone(o, x, y) {
     [lx, ly] = local(o, x, y);
   return [(lx - b.x) / (b.w || 1), (ly - b.y) / (b.h || 1)];
 }
-// Kéo gốc: dời cả hình. Kéo ngọn hoặc thân: xoay quanh gốc. Alt + kéo khớp: chỉ đặt lại khớp
-function boneDown(x, y, alt) {
+// Kéo gốc: dời cả hình (nút chung gốc-gốc: dời cả cụm, Shift tháo ra). Kéo ngọn hoặc thân: xoay quanh gốc. Alt + kéo khớp: chỉ đặt lại khớp
+function boneDown(x, y, alt, shift) {
+  document.activeElement?.blur?.();
   let o = null,
     j = -1;
   // ưu tiên khớp của hình đang chọn, sau đó tới các hình từ trên xuống
@@ -4027,9 +4431,51 @@ function boneDown(x, y, alt) {
     act = {m: 'bone', set: j, o};
     return;
   }
-  if (j == 0 && o.up && o.lk) {
+  {
+    // rig có khớp ghim: kéo khớp = giải IK cả cây, khớp ghim đứng yên
+    const rig = rigOf([o]);
+    if (rig.some(q => q.pn)) {
+      if (j < 0) {
+        const js = joints(o);
+        j = Math.hypot(x - js[0][0], y - js[0][1]) <= Math.hypot(x - js[1][0], y - js[1][1]) ? 0 : 1;
+      }
+      const [px, py] = joints(o)[j],
+        claimed = new Set(rig);
+      bj = j;
+      act = {
+        m: 'bone',
+        ik: 1,
+        o,
+        j,
+        dx: px - x,
+        dy: py - y,
+        rest: new Map(rig.map(q => [q, relAngle(q)])),
+        riders: new Map(
+          rig.map(q => [
+            q,
+            members(q).filter(m => {
+              if (claimed.has(m)) return false;
+              claimed.add(m);
+              return true;
+            }),
+          ]),
+        ),
+      };
+      return;
+    }
+  }
+  // nút chung (gốc nối vào gốc khác) hoặc khoá nối: kéo nút dời cả cụm, Shift + kéo để tháo ra
+  // Shift + kéo root: chọn xương con có nối tại điểm này để tháo (bỏ qua khoá nối); Tab đổi sang xương khác
+  const det = shift && j == 0 ? editable().filter(q => q.up && near(joints(q)[0], x, y, 14)).reverse().sort((p, q) => (q === sel) - (p === sel)) : [];
+  if (det.length) {
+    o = det.includes(o) ? o : det[0];
+    sel = o;
+    toast('Tháo ' + 'Xương ' + (S.items.indexOf(o) + 1) + (det.length > 1 ? ' (Tab: xương khác)' : ''));
+  }
+  const shared = q => !det.length && q.up && (q.lk || q.up.j == 0);
+  if (j == 0 && shared(o)) {
     // không tháo được: kéo gốc sẽ dời cả chuỗi, tính từ hình tổ tiên không bị khoá
-    for (const seen = new Set(); o.up && o.lk && !seen.has(o); ) {
+    for (const seen = new Set(); shared(o) && !seen.has(o); ) {
       seen.add(o);
       o = S.items.find(p => p.id == o.up.id) || o;
     }
@@ -4039,6 +4485,7 @@ function boneDown(x, y, alt) {
     m: 'bone',
     o,
     move: j == 0,
+    det: det.length > 1 ? det : null,
     x,
     y,
     root,
@@ -4064,6 +4511,7 @@ function boneMove(x, y, shift) {
     setJoint(o, act.set, P);
     return;
   }
+  if (act.ik) return ikDrag(x, y);
   if (act.move) {
     act.moved ||= Math.hypot(x - act.x, y - act.y) > 3 / V.z;
     for (const {i, p} of act.ps) i.p = p.map(v => [v[0] + x - act.x, v[1] + y - act.y]);
@@ -4083,6 +4531,149 @@ function boneMove(x, y, shift) {
     item.p = p0.map(v => [v[0] + n[0] - c[0], v[1] + n[1] - c[1]]);
     item.r = r0 + t;
   }
+}
+// ----- Ghim khớp và IK nhiều nhánh -----
+// Khớp gốc của con dùng chung một "nút" với khớp cha mà nó nối vào: canon trả về (hình, khớp) đại diện của nút đó
+function canon(o, j) {
+  const seen = new Set();
+  while (j == 0 && o.up && !seen.has(o)) {
+    seen.add(o);
+    const p = S.items.find(q => q.id == o.up.id);
+    if (!p) break;
+    j = o.up.j;
+    o = p;
+  }
+  return [o, j];
+}
+// Mọi (hình, khớp) nằm trên cùng một nút
+function mates(o, j) {
+  const [c, cj] = canon(o, j);
+  return [
+    [c, cj],
+    ...S.items
+      .filter(q => {
+        if (q === c || !q.up) return false;
+        const r = canon(q, 0);
+        return r[0] === c && r[1] === cj;
+      })
+      .map(q => [q, 0]),
+  ];
+}
+const isPinned = (o, j) => mates(o, j).some(([q, k]) => q.pn?.[k]);
+function togglePin(o, j) {
+  const M = mates(o, j);
+  if (M.some(([q, k]) => q.pn?.[k])) {
+    for (const [q, k] of M) {
+      if (!q.pn) continue;
+      q.pn[k] = 0;
+      if (!q.pn[0] && !q.pn[1]) delete q.pn;
+    }
+  } else {
+    const [q, k] = M[0];
+    q.pn ||= [0, 0];
+    q.pn[k] = 1;
+  }
+}
+$('jpin').onclick = () => {
+  if (act || !sel || bj < 0) return;
+  const b = snap();
+  togglePin(sel, bj);
+  commit(b);
+  toast(isPinned(sel, bj) ? 'Đã ghim khớp' : 'Đã bỏ ghim');
+};
+// Giải IK cho cả rig (PBD): xương là cạnh độ dài cố định giữa các nút; nút ghim không di chuyển;
+// góc tương đối con - cha giữ như lúc bắt đầu kéo (lò xo nhẹ), xương bật IK thì bị chặn theo min/max/độ cứng
+function ikDrag(x, y) {
+  const rig = [...act.rest.keys()],
+    nodes = new Map();
+  const nodeOf = (o, j) => {
+    const [c, cj] = canon(o, j),
+      k = c.id + '#' + cj;
+    let n = nodes.get(k);
+    if (!n) nodes.set(k, (n = {p: [...joints(c)[cj]], w: isPinned(c, cj) ? 0 : 1}));
+    return n;
+  };
+  const E = rig.map(b => {
+    const a = nodeOf(b, 0),
+      t = nodeOf(b, 1);
+    return {b, a, t, L: Math.hypot(t.p[0] - a.p[0], t.p[1] - a.p[1]) || 1};
+  });
+  for (const e of E) e.pe = e.b.up ? E.find(q => q.b.id == e.b.up.id) || null : null;
+  const ang = e => Math.atan2(e.t.p[1] - e.a.p[1], e.t.p[0] - e.a.p[0]),
+    from = E.map(e => ({a: joints(e.b)[0], r: boneAngle(e.b)})),
+    dn = nodeOf(act.o, act.j),
+    tgt = [x + act.dx, y + act.dy],
+    spin = (n, c, f) => {
+      if (!n.w || !f) return;
+      const r = rot(n.p[0], n.p[1], f, c.p[0], c.p[1]);
+      n.p = r;
+    },
+    dist = () => {
+      for (const e of E) {
+        const dx = e.t.p[0] - e.a.p[0],
+          dy = e.t.p[1] - e.a.p[1],
+          d = Math.hypot(dx, dy) || 1e-6,
+          ws = e.a.w + e.t.w;
+        if (!ws) continue;
+        const f = (d - e.L) / d;
+        e.a.p = [e.a.p[0] + (dx * f * e.a.w) / ws, e.a.p[1] + (dy * f * e.a.w) / ws];
+        e.t.p = [e.t.p[0] - (dx * f * e.t.w) / ws, e.t.p[1] - (dy * f * e.t.w) / ws];
+      }
+    };
+  for (let it = 0; it < 80; it++) {
+    dn.p = [...tgt];
+    for (const e of E) {
+      const ik = e.b.ik,
+        cur = normA(ang(e) - (e.pe ? ang(e.pe) : 0)),
+        rest = act.rest.get(e.b);
+      let want = rest,
+        k = 0.08;
+      if (ik?.on) {
+        const ref = ik.ref || 0,
+          mn = ((ik.min ?? -90) * Math.PI) / 180,
+          mx = ((ik.max ?? 90) * Math.PI) / 180,
+          d = normA(cur - ref);
+        if (d < mn || d > mx) {
+          want = ref + Math.min(mx, Math.max(mn, d));
+          k = Math.min(1, Math.max(0, (ik.stiff ?? 100) / 100));
+        } else want = ref + Math.min(mx, Math.max(mn, normA(rest - ref)));
+      }
+      const D = normA(want - cur) * k;
+      if (!D) continue;
+      if (e.pe) {
+        const far = e.pe.a === e.a ? e.pe.t : e.pe.a,
+          wc = e.t.w,
+          wp = far.w,
+          sum = wc + wp;
+        if (!sum) continue;
+        spin(e.t, e.a, (D * wc) / sum);
+        spin(far, e.a, (-D * wp) / sum);
+      } else {
+        const sum = e.t.w + e.a.w;
+        if (!sum) continue;
+        spin(e.t, e.a, (D * e.t.w) / sum);
+        spin(e.a, e.t, (D * e.a.w) / sum);
+      }
+    }
+    dist();
+    dist();
+  }
+  for (let it = 0; it < 30; it++) dist();
+  // đổi kết quả thành phép biến đổi cứng cho từng xương (và các hình đi kèm trong nhóm)
+  const move = (m, A, th, dx, dy) => {
+    const q = box(m),
+      c = [q.x + q.w / 2, q.y + q.h / 2],
+      n = rot(c[0], c[1], th, A[0], A[1]);
+    m.p = m.p.map(v => [v[0] + n[0] + dx - c[0], v[1] + n[1] + dy - c[1]]);
+    m.r = (m.r || 0) + th;
+  };
+  E.forEach((e, i) => {
+    const th = normA(ang(e) - from[i].r),
+      dx = e.a.p[0] - from[i].a[0],
+      dy = e.a.p[1] - from[i].a[1];
+    move(e.b, from[i].a, th, dx, dy);
+    for (const m of act.riders.get(e.b) || []) move(m, from[i].a, th, dx, dy);
+  });
 }
 // ----- Khớp đang chọn và chế độ chỉnh offset -----
 let bj = -1, // khớp đang chọn của sel: 0 gốc, 1 ngọn, -1 không
@@ -4137,34 +4728,114 @@ function family(L) {
   }
   return [...F];
 }
-// Khớp nằm gần gốc của o để nối vào (bỏ qua chính nó và con cháu, tránh vòng lặp)
-function dropJoint(o) {
+// Mọi nút gần gốc của o có thể nối vào (bỏ qua chính nó và con cháu, tránh vòng lặp).
+// Khớp con-cha trùng nhau là cùng một nút nên chỉ giữ một; nhiều nút khác nhau chồng lên nhau thì cho chọn
+function dropCands(o) {
   const skip = family(members(o)),
-    root = joints(o)[0];
+    root = joints(o)[0],
+    out = [],
+    seen = new Set();
   for (const p of editable().reverse()) {
     if (skip.includes(p)) continue;
-    const j = joints(p).findIndex(q => near(q, ...root, 14));
-    if (j >= 0) return {p, j, at: joints(p)[j]};
+    joints(p).forEach((q, j) => {
+      if (!near(q, ...root, 14)) return;
+      const [c, cj] = canon(p, j);
+      if (skip.includes(c)) return;
+      const k = S.items.indexOf(c) + '#' + cj;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({p: c, j: cj, at: joints(c)[cj]});
+    });
   }
-  return null;
+  return out;
 }
-// Thả sau khi kéo gốc: gần khớp khác thì hút vào và nối, không thì tháo
-function boneDrop() {
-  if (!act.move || !act.moved) return;
-  const o = act.o,
-    t = dropJoint(o);
-  propObj = undefined; // dựng lại bảng thuộc tính để hiện / ẩn "Khoá nối"
-  if (!t) {
-    delete o.up;
-    delete o.lk;
-    return;
-  }
+const dropJoint = o => dropCands(o)[0] || null;
+const candColor = t => ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1'][S.items.indexOf(t.p) % 6];
+const candName = t => 'Xương ' + (S.items.indexOf(t.p) + 1) + (t.j ? ' · ngọn' : ' · gốc');
+// Dời cả họ của o cho gốc trùng khớp đích t rồi nối
+function attachTo(o, t) {
   const root = joints(o)[0],
     dx = t.at[0] - root[0],
     dy = t.at[1] - root[1];
   family(members(o)).forEach(i => (i.p = i.p.map(v => [v[0] + dx, v[1] + dy])));
   o.up = {id: (t.p.id ??= newId()), j: t.j};
-  toast('Đã nối');
+  propObj = undefined;
+}
+let pickEl = null,
+  pickHover = null;
+function closePicker() {
+  pickEl?.remove();
+  pickEl = null;
+  pickHover = null;
+}
+// Hộp chọn nút khi thả vào chỗ có nhiều nút chồng nhau
+function openPicker(o, cands, cur) {
+  closePicker();
+  const at = cands[0].at,
+    el = document.createElement('div');
+  el.style.cssText =
+    'position:fixed;z-index:50;background:#fff;color:#222;border:1px solid #888;border-radius:8px;padding:6px;box-shadow:0 4px 16px #0004;display:flex;flex-direction:column;gap:4px;font:13px sans-serif';
+  el.style.left = Math.min(innerWidth - 170, at[0] * V.z + V.x + 16) + 'px';
+  el.style.top = Math.min(innerHeight - 40 * (cands.length + 1), at[1] * V.z + V.y + 16) + 'px';
+  const h = document.createElement('div');
+  h.textContent = 'Nối vào nút nào?';
+  h.style.cssText = 'font-weight:600;padding:0 4px';
+  el.append(h);
+  const add = (label, fn, on, col) => {
+    const bt = document.createElement('button');
+    bt.textContent = label;
+    bt.style.cssText = 'text-align:left;padding:4px 8px;cursor:pointer;border-left:6px solid ' + (col || '#bbb') + ';' + (on ? 'font-weight:700;' : '');
+    bt.onclick = fn;
+    el.append(bt);
+  };
+  cands.forEach((t, i) =>
+    add(
+      candName(t),
+      () => {
+        const b = snap();
+        closePicker();
+        attachTo(o, t);
+        commit(b);
+        toast('Đã nối vào ' + candName(t));
+      },
+      i == cur,
+      candColor(t),
+    ),
+  );
+  cands.forEach((t, i) => {
+    const bt = el.children[i + 1];
+    bt.onpointerenter = () => ((pickHover = t), draw());
+    bt.onpointerleave = () => ((pickHover = null), draw());
+  });
+  add('Không nối', () => {
+    const b = snap();
+    closePicker();
+    delete o.up;
+    delete o.lk;
+    propObj = undefined;
+    commit(b);
+  });
+  document.body.append(el);
+  pickEl = el;
+}
+// Thả sau khi kéo gốc: gần khớp khác thì hút vào và nối, không thì tháo.
+// Có nhiều nút chồng nhau: Tab khi đang kéo để đổi nút đích, hoặc chọn trong hộp hiện ra khi thả
+function boneDrop() {
+  if (!act.move || !act.moved) return;
+  const o = act.o,
+    C = dropCands(o);
+  propObj = undefined; // dựng lại bảng thuộc tính để hiện / ẩn "Khoá nối"
+  if (!C.length) {
+    delete o.up;
+    delete o.lk;
+    return;
+  }
+  const i = (act.pick || 0) % C.length;
+  attachTo(o, C[i]);
+  if (C.length > 1 && act.pick == null) {
+    setTimeout(() => openPicker(o, C, i), 0);
+    toast('Có ' + C.length + ' nút chồng nhau: chọn nút cần nối');
+  } else toast('Đã nối');
 }
 // Gọi trong commit, áp dụng cho mọi công cụ: con luôn dính vào khớp cha; chỉ tháo khi cha bị xoá
 // Toàn bộ rig (cha, con, cháu) chứa các hình trong L
@@ -4211,6 +4882,7 @@ function drawBones() {
   if (bar) {
     $('jname').textContent = bj ? 'Khớp ngọn' : 'Khớp gốc';
     $('joff').classList.toggle('on', boneOff);
+    $('jpin').classList.toggle('on', isPinned(sel, bj));
   }
   if (tool != 'bone') return;
   const u = 1 / V.z;
@@ -4238,6 +4910,53 @@ function drawBones() {
       g.arc(a[0], a[1], 12 * u, 0, 7);
       g.stroke();
     }
+    // khớp bị ghim: vòng đỏ + chấm
+    [a, b].forEach((p, i) => {
+      if (!isPinned(o, i)) return;
+      g.globalAlpha = 1;
+      g.strokeStyle = '#e53935';
+      g.fillStyle = '#e53935';
+      g.lineWidth = 2.5 * u;
+      g.beginPath();
+      g.arc(p[0], p[1], 11 * u, 0, 7);
+      g.stroke();
+      g.beginPath();
+      g.arc(p[0], p[1], 3 * u, 0, 7);
+      g.fill();
+      g.lineWidth = 2 * u;
+    });
+  }
+  // nút chung: nhiều khớp trùng một nút -> hiện số lượng (các khớp chồng nhau nên không nhìn thấy)
+  {
+    const cnt = new Map();
+    for (const o of editable())
+      [0, 1].forEach(j => {
+        const [c, cj] = canon(o, j),
+          k = S.items.indexOf(c) + '#' + cj,
+          e = cnt.get(k) || {c, cj, ids: new Set()};
+        e.ids.add(o);
+        cnt.set(k, e);
+      });
+    g.globalAlpha = 1;
+    for (const {c, cj, ids} of cnt.values()) {
+      if (ids.size < 2) continue;
+      const [x, y] = joints(c)[cj];
+      g.fillStyle = '#8e24aa';
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2 * u;
+      g.beginPath();
+      g.arc(x + 11 * u, y - 11 * u, 8 * u, 0, 7);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#fff';
+      g.font = 'bold ' + 10 * u + 'px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(ids.size, x + 11 * u, y - 11 * u);
+      g.textAlign = 'start';
+      g.textBaseline = 'alphabetic';
+    }
+    g.lineWidth = 2 * u;
   }
   if (bar) {
     const [x, y] = joints(sel)[bj];
@@ -4247,14 +4966,46 @@ function drawBones() {
     g.strokeRect(x - 15 * u, y - 15 * u, 30 * u, 30 * u);
     g.setLineDash([]);
   }
-  const t = act?.m == 'bone' && act.move && act.moved && dropJoint(act.o);
-  if (t) {
-    g.globalAlpha = 1;
-    g.strokeStyle = '#e53935';
+  const C = act?.m == 'bone' && act.move && act.moved ? dropCands(act.o) : pickEl && pickHover ? [pickHover] : [];
+  C.forEach((t, i) => {
+    const on = pickHover ? true : i == (act?.pick || 0) % C.length,
+      col = candColor(t),
+      [ra, rb] = joints(t.p);
+    g.save();
+    // tô sáng cả hình chứa nút (các nút chồng nhau nên không phân biệt được bằng vòng tròn)
+    g.globalAlpha = on ? 0.9 : 0.55;
+    g.strokeStyle = col;
+    g.lineJoin = g.lineCap = 'round';
+    g.setLineDash(on ? [] : [6 * u, 4 * u]);
+    g.lineWidth = (on ? 5 : 3) * u;
+    try {
+      path(g, t.p);
+      g.stroke();
+    } catch (e) {}
+    g.setLineDash([]);
+    g.lineWidth = (on ? 7 : 4) * u;
     g.beginPath();
-    g.arc(t.at[0], t.at[1], 14 * u, 0, 7);
+    g.moveTo(...ra);
+    g.lineTo(...rb);
     g.stroke();
-  }
+    g.globalAlpha = 1;
+    g.lineWidth = 3 * u;
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.arc(t.at[0], t.at[1], (on ? 10 : 8) * u, 0, 7);
+    g.fill();
+    g.stroke();
+    if (C.length > 1) {
+      const m = [(ra[0] + rb[0]) / 2, (ra[1] + rb[1]) / 2];
+      g.font = 'bold ' + 12 * u + 'px sans-serif';
+      g.lineWidth = 3 * u;
+      g.strokeStyle = '#fff';
+      g.fillStyle = col;
+      g.strokeText(candName(t), m[0] + 8 * u, m[1] - 8 * u);
+      g.fillText(candName(t), m[0] + 8 * u, m[1] - 8 * u);
+    }
+    g.restore();
+  });
   // ----- Vẽ cung IK constraint: cố định theo xương cha + ref, không chạy theo xương đang kéo -----
   if (sel?.ik?.on) {
     const ik = sel.ik,
@@ -4301,7 +5052,7 @@ function toPath(o) {
   if (!o || o.t == 'path') return o;
   const np = makePath(o);
   if (!np) return null;
-  for (const k of ['id', 'up', 'lk', 'ik']) if (o[k]) np[k] = structuredClone(o[k]);
+  for (const k of ['id', 'up', 'lk', 'ik', 'pn']) if (o[k]) np[k] = structuredClone(o[k]);
   if (o.bone) np.bone = joints(o).map(q => toBone(np, ...q));
   const b0 = snap();
   S.items[S.items.indexOf(o)] = np;
@@ -4666,7 +5417,7 @@ cv.onpointerdown = e => {
     return;
   }
   if (tool == 'bone') {
-    boneDown(x, y, e.altKey);
+    boneDown(x, y, e.altKey, e.shiftKey);
     draw();
     showColor();
     return;
@@ -5825,14 +6576,37 @@ $('pfile').onchange = e => {
 };
 // ===== Popup, phím tắt, zoom, bàn phím =====
 // Các popup; mỗi lúc chỉ mở một
-const POPS = ['cset', 'pal', 'menu'];
+const POPS = ['cset', 'pal', 'menu', 'pnl'];
 function closePops() {
   POPS.forEach(i => $(i).classList.remove('open'));
+}
+// Popup mở cạnh nút gọi nó (thanh công cụ có thể bị kéo đi chỗ khác)
+const POPANCHOR = {pal: 'colbtn', cset: 'csetbtn', menu: 'burger', pnl: 'pnlbtn'};
+function placePop(id) {
+  const el = $(id),
+    a = $(POPANCHOR[id])?.getBoundingClientRect();
+  el.style.maxHeight = '';
+  if (!a || !a.width) return;
+  const w = el.offsetWidth,
+    below = id == 'menu' || id == 'pnl';
+  let x = below ? a.left : a.right + 8,
+    y = below ? a.bottom + 8 : a.top;
+  if (x + w > innerWidth - 8) x = below ? innerWidth - w - 8 : Math.max(8, a.left - w - 8);
+  x = Math.max(8, x);
+  y = Math.max(8, Math.min(y, innerHeight - Math.min(el.scrollHeight, innerHeight - 20) - 12));
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.maxHeight = innerHeight - y - 12 + 'px';
+  if (id != 'menu') el.style.overflowY = 'auto';
 }
 function togglePop(id) {
   const o = $(id).classList.contains('open');
   closePops();
   $(id).classList.toggle('open', !o);
+  if (!o) {
+    placePop(id);
+    if (id == 'pal') syncPicker(curColor());
+  }
 }
 $('colbtn').onclick = () => togglePop('pal');
 $('burger').onclick = () => togglePop('menu');
@@ -5884,14 +6658,229 @@ for (const a of [
     setMin(...a, !$(a[0]).classList.contains('min'));
   };
 }
+// ===== Bảng nổi: kéo thả vị trí, ẩn / hiện từng bảng (giống Adobe) =====
+// Mỗi bảng có thanh nhỏ phía trên để kéo; bấm đúp thanh đó thì về chỗ cũ. Lưu trong localStorage
+const PN = [
+    ['top', 'Thanh trên', ['top']],
+    ['side', 'Công cụ', ['side']],
+    ['layers', 'Layer', ['layers']],
+    ['props', 'Thuộc tính', ['props']],
+    ['opts', 'Tuỳ chọn công cụ', ['opts']],
+    ['boolp', 'Gộp / Cắt', ['boolp']],
+    ['bars', 'Thanh nổi (nhóm, điểm, khớp)', ['groupbar', 'nodebar', 'jointbar']],
+    ['coord', 'Toạ độ con trỏ', ['coord']],
+  ],
+  MOVABLE = [...PN, ['zoom', 'Zoom', ['zoom']]],
+  IN_RIGHT = ['layers', 'props', 'boolp'],
+  UIS = lsGet('ve-offline-ui', {pos: {}, hid: []});
+UIS.pos ||= {};
+UIS.hid ||= [];
+const saveUI = () => lsSet('ve-offline-ui', UIS),
+  elsOf = key => MOVABLE.find(m => m[0] == key)[2].map($);
+function clampPos(p) {
+  return [Math.min(Math.max(0, p[0]), innerWidth - 70), Math.min(Math.max(12, p[1]), innerHeight - 40), p[2]];
+}
+function resetPos(key) {
+  for (const el of elsOf(key)) {
+    el.classList.remove('fl');
+    for (const k of ['left', 'top', 'width', 'maxHeight', 'overflowY']) el.style[k] = '';
+  }
+}
+function applyPos(key) {
+  const p = UIS.pos[key];
+  if (!p) return resetPos(key);
+  const [x, y, w] = clampPos(p);
+  for (const el of elsOf(key)) {
+    el.classList.add('fl');
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    if (IN_RIGHT.includes(el.id) && w) el.style.width = w + 'px';
+    if (['side', 'layers', 'props', 'boolp'].includes(el.id)) {
+      el.style.maxHeight = Math.max(80, innerHeight - y - 12) + 'px';
+      el.style.overflowY = 'auto';
+    }
+  }
+}
+function applyHid() {
+  for (const [key, , ids] of PN) ids.forEach(i => $(i).classList.toggle('hid', UIS.hid.includes(key)));
+}
+const GRIPS = [];
+for (const [key, , ids] of MOVABLE)
+  for (const id of ids) {
+    const el = $(id),
+      gp = document.createElement('div');
+    gp.className = 'pgrip';
+    gp.title = 'Kéo để di chuyển · bấm đúp: về vị trí cũ';
+    document.body.append(gp);
+    GRIPS.push({el, gp, x: NaN, y: NaN, v: ''});
+    gp.onpointerdown = e => {
+      e.preventDefault();
+      gp.setPointerCapture(e.pointerId);
+      gp.classList.add('drag');
+      const r = el.getBoundingClientRect(),
+        ox = r.left,
+        oy = r.top,
+        sx = e.clientX,
+        sy = e.clientY;
+      gp.onpointermove = m => {
+        UIS.pos[key] = [ox + m.clientX - sx, oy + m.clientY - sy, IN_RIGHT.includes(id) ? r.width : 0];
+        applyPos(key);
+      };
+      gp.onpointerup = gp.onpointercancel = () => {
+        gp.onpointermove = gp.onpointerup = gp.onpointercancel = null;
+        gp.classList.remove('drag');
+        if (UIS.pos[key]) UIS.pos[key] = clampPos(UIS.pos[key]);
+        saveUI();
+      };
+    };
+    gp.ondblclick = () => {
+      delete UIS.pos[key];
+      resetPos(key);
+      saveUI();
+    };
+  }
+// Thanh kéo bám theo vị trí thực của bảng (kể cả khi bảng hiện / ẩn hoặc đổi cỡ)
+function gripTick() {
+  const noui = document.body.classList.contains('noui');
+  for (const G of GRIPS) {
+    const vis = !noui && G.el.getClientRects().length > 0;
+    if (!vis) {
+      if (G.v != 'n') {
+        G.gp.style.display = 'none';
+        G.v = 'n';
+      }
+      continue;
+    }
+    const r = G.el.getBoundingClientRect(),
+      x = Math.round(r.left + r.width / 2 - 19),
+      y = Math.max(0, Math.round(r.top - 10));
+    if (G.v != 'y') {
+      G.gp.style.display = 'block';
+      G.v = 'y';
+    }
+    if (x != G.x || y != G.y) {
+      G.gp.style.left = x + 'px';
+      G.gp.style.top = y + 'px';
+      G.x = x;
+      G.y = y;
+    }
+  }
+  requestAnimationFrame(gripTick);
+}
+{
+  $('pnlist').replaceChildren(
+    ...PN.map(([key, name]) => {
+      const l = document.createElement('label'),
+        c = document.createElement('input');
+      c.type = 'checkbox';
+      c.checked = !UIS.hid.includes(key);
+      c.onchange = () => {
+        UIS.hid = UIS.hid.filter(k => k != key);
+        if (!c.checked) UIS.hid.push(key);
+        applyHid();
+        saveUI();
+        draw();
+      };
+      c.dataset.pk = key;
+      l.append(c, ' ' + name);
+      return l;
+    }),
+  );
+  $('pnall').onclick = () => {
+    UIS.hid = [];
+    $('pnlist').querySelectorAll('input').forEach(c => (c.checked = true));
+    applyHid();
+    saveUI();
+  };
+  $('pnreset').onclick = () => {
+    UIS.pos = {};
+    MOVABLE.forEach(m => resetPos(m[0]));
+    saveUI();
+  };
+  $('pnlbtn').onclick = $('pnm').onclick = () => togglePop('pnl');
+  applyHid();
+  MOVABLE.forEach(m => applyPos(m[0]));
+  addEventListener('resize', () => MOVABLE.forEach(m => UIS.pos[m[0]] && applyPos(m[0])));
+  requestAnimationFrame(gripTick);
+}
+// ===== Xem vùng xuất: khung đúng vị trí và tỉ lệ của ảnh sẽ xuất =====
+var viewExp = false;
+// Vùng sẽ xuất theo phạm vi mà hộp thoại Xuất đang gợi ý (khoanh > đang chọn > tất cả)
+function exportRegion() {
+  let q;
+  if (tool == 'box' && mq) {
+    const m = norml(mq);
+    q = {x: Math.round(m.x), y: Math.round(m.y), w: Math.max(1, Math.round(m.w)), h: Math.max(1, Math.round(m.h))};
+  } else q = whole(sel || multi.length ? (multi.length ? multi : [sel]) : shown());
+  return q ? frameOf(q) : null;
+}
+function drawExportFrame() {
+  if (!viewExp) return;
+  const q = exportRegion();
+  if (!q) return;
+  const u = 1 / V.z,
+    k = outSize() ? outSize()[0] / q.w : +$('scl').value || 1,
+    pw = Math.round(q.w * k),
+    ph = Math.round(q.h * k);
+  g.save();
+  g.fillStyle = '#0000008c';
+  g.beginPath();
+  g.rect(-1e6, -1e6, 2e6, 2e6);
+  g.rect(q.x, q.y, q.w, q.h);
+  g.fill('evenodd');
+  g.strokeStyle = '#1aa18b';
+  g.lineWidth = 2 * u;
+  g.setLineDash([8 * u, 5 * u]);
+  g.strokeRect(q.x, q.y, q.w, q.h);
+  g.setLineDash([]);
+  const t = pw + ' × ' + ph + ' px';
+  g.font = '600 ' + 12 * u + 'px system-ui,sans-serif';
+  const tw = g.measureText(t).width + 14 * u;
+  g.fillStyle = '#1aa18b';
+  g.fillRect(q.x, q.y - 22 * u, tw, 20 * u);
+  g.fillStyle = '#fff';
+  g.fillText(t, q.x + 7 * u, q.y - 7.5 * u);
+  g.restore();
+}
+function setViewExp(on) {
+  viewExp = on;
+  $('vexp').classList.toggle('on', on);
+  $('vexp').setAttribute('aria-pressed', on);
+  if (on) {
+    const q = exportRegion();
+    if (!q) {
+      viewExp = false;
+      $('vexp').classList.remove('on');
+      return toast('Chưa có gì để xuất', 1);
+    }
+    // đưa khung vào giữa màn hình
+    const z = Math.min(8, Math.max(0.05, Math.min((innerWidth - 360) / q.w, (innerHeight - 200) / q.h)));
+    V.z = z;
+    V.x = innerWidth / 2 - (q.x + q.w / 2) * z;
+    V.y = innerHeight / 2 - (q.y + q.h / 2) * z;
+    $('zr').textContent = Math.round(z * 100) + '%';
+  }
+  draw();
+}
+$('vexp').onclick = e => {
+  e.currentTarget.blur();
+  setViewExp(!viewExp);
+};
+$('vexm').onclick = () => {
+  closePops();
+  setViewExp(!viewExp);
+};
 // Nội dung bảng phím tắt (xử lý thật nằm ở keydown bên dưới, sửa thì sửa cả hai)
 const KEYS = [
   ...T.map(t => [t[2], t[1].split('|')[1]]),
   ['G', 'Bật / tắt lưới'],
   ['\\', 'Thu gọn / hiện thanh công cụ'],
+  ['Thanh kéo trên mỗi bảng', 'Kéo để đặt bảng ở đâu cũng được; bấm đúp để về chỗ cũ. Nút ⊞ (góc phải trên) để ẩn / hiện từng bảng'],
+  ['Nút 👁 khung (góc phải trên)', 'Xem vùng xuất: khung ảnh sẽ xuất ra đúng vị trí trên canvas, kèm cỡ pixel'],
   ['Xương', 'Kéo gốc (cam): dời; kéo ngọn: xoay quanh gốc; Alt + kéo: đặt lại khớp'],
   ['Chỉnh offset khớp', 'Chọn khớp, bật ✥ rồi kéo hoặc dùng phím mũi tên (Shift: 10px)'],
   ['Nối xương', 'Kéo gốc thả vào khớp của hình khác; kéo ra để tháo (trừ khi bật "Khoá nối"). Công cụ Chọn dời cả rig'],
+  ['Ghim khớp (IK)', 'Chọn khớp rồi bấm 📌: khớp đứng yên, kéo khớp khác thì cả rig (nhiều nhánh) tự gập theo; giới hạn góc IK được áp'],
   ['Shift + Bút', 'Bắt điểm lưới hoặc điểm đầu nét'],
   ['Nhấp đúp chữ', 'Sửa chữ (công cụ Chọn)'],
   ['Delete', 'Xoá hình đã chọn'],
@@ -5950,6 +6939,41 @@ cv.addEventListener(
   {passive: false},
 );
 // Phím tắt toàn cục (bỏ qua khi đang gõ hoặc mở hộp thoại)
+// Tab khi đang kéo gốc xương: đổi nút đích trên canvas (capture để UI/ô nhập không cướp phím)
+addEventListener(
+  'keydown',
+  e => {
+    if (e.key != 'Tab' || act?.m != 'bone' || !act.move) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (act.det) {
+      // đổi xương cần tháo: trả cả cụm về chỗ cũ rồi dựng lại từ xương mới
+      const D = act.det,
+        n = D.length,
+        o = D[(D.indexOf(act.o) + (e.shiftKey ? n - 1 : 1)) % n];
+      act.ps.forEach(({i, p, r}) => ((i.p = structuredClone(p)), (i.r = r)));
+      const root = joints(o)[0];
+      Object.assign(act, {
+        o,
+        root,
+        a: Math.atan2(act.y - root[1], act.x - root[0]),
+        rel0: relAngle(o),
+        moved: false,
+        ps: family(members(o)).map(i => ({i, p: structuredClone(i.p), r: i.r || 0, b: box(i)})),
+      });
+      sel = o;
+      toast('Tháo Xương ' + (S.items.indexOf(o) + 1));
+      draw();
+      return;
+    }
+    const n = dropCands(act.o).length;
+    if (n > 1) {
+      act.pick = ((act.pick || 0) + (e.shiftKey ? n - 1 : 1)) % n;
+      draw();
+    }
+  },
+  true,
+);
 addEventListener('keydown', e => {
   if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
@@ -5960,6 +6984,16 @@ addEventListener('keydown', e => {
     if (!pan) cv.style.cursor = 'grab';
     return;
   }
+  if (k == 'tab' && act?.m == 'bone' && act.move) {
+    const n = dropCands(act.o).length;
+    if (n > 1) {
+      e.preventDefault();
+      act.pick = ((act.pick || 0) + 1) % n;
+      draw();
+    }
+    return;
+  }
+  if (pickEl && k == 'escape') return closePicker();
   if (k == 'escape') {
     mq = null;
     multi = [];
