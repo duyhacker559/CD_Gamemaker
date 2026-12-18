@@ -11,6 +11,7 @@ HÌNH: t = pen|path|line|rect|ellipse|tri|text|img, l = id layer, p = mảng đi
   c màu viền/chữ, f màu tô, s độ dày, a ĐỘ ĐỤC 0..100, sa/fa độ TRONG SUỐT viền/tô 0..100,
   id, up = {id cha, j khớp cha}: nối xương cha - con (xem follow); lk = khoá nối
   bone = [gốc, ngọn] tỉ lệ theo box (xem joints)
+  ik = {on,min,max,stiff,len,lenLock,ref}: IK constraint (min/max độ quanh mốc ref = góc so với xương cha, stiff 100 = chặn cứng, len/lenLock khoá độ dài)
   r góc xoay (radian, quanh tâm box), g id nhóm, d nét đứt, rd bo góc
   pen: seg, sm (làm mượt), pin (chỉ số điểm giữ nguyên) | text: txt, ff, fb, fi | img: img (id ảnh)
   text/img/rect/ellipse/tri/line: p = 2 điểm đối nhau
@@ -1454,6 +1455,7 @@ const DEF = {
   tri: {s: 4, a: 100, d: 0},
   erase: {s: 24, cut: 0},
   text: {fs: 28, a: 100},
+  bone: {snap: 0},
 };
 const O = structuredClone(DEF);
 Object.assign(O.text, {ff: FONTS[0][1], fb: 0, fi: 0});
@@ -1473,6 +1475,7 @@ const OPT = {
     d: ['Nét đứt'],
     cut: ['Cắt ra object mới'],
     fs: ['Cỡ chữ', 8, 300],
+    snap: ['Snap góc (°)', 0, 90],
   },
   NAME = {
     path: 'Vector',
@@ -1483,6 +1486,7 @@ const OPT = {
     tri: 'Tam giác',
     text: 'Chữ',
     erase: 'Tẩy',
+    bone: 'Xương IK',
   };
 // Đọc tuỳ chọn k của hình theo đơn vị UI (a -> độ trong suốt, fs -> cỡ chữ)
 function optVal(o, k) {
@@ -1510,9 +1514,14 @@ let optKey = null,
 // Dựng thanh tuỳ chọn cho sel (nếu có) hoặc cho công cụ; không dựng lại nếu khoá không đổi
 function renderOpts() {
   const er = tool == 'erase',
-    t = er ? 'erase' : sel ? sel.t : tool,
+    bn = tool == 'bone',
+    t = er ? 'erase' : bn ? 'bone' : sel ? sel.t : tool,
     el = $('opts'),
-    key = sel ? S.items.indexOf(sel) + t : t;
+    key = bn
+      ? 'bone:' + (sel ? sel.id + ':' + Math.round(Math.hypot(...joints(sel)[1].map((v, i) => v - joints(sel)[0][i]))) : '')
+      : sel
+        ? S.items.indexOf(sel) + t
+        : t;
   if (key === optKey && (!sel || el._o === sel)) {
     el.querySelectorAll('[data-p]').forEach(i => i._sync?.());
     return;
@@ -1533,7 +1542,7 @@ function renderOpts() {
       l = document.createElement('label'),
       i = document.createElement('input'),
       out = document.createElement('output'),
-      o = er ? null : sel;
+      o = er || bn ? null : sel;
     i.dataset.o = k;
     l.append(nm, i);
     if (k == 'd' || k == 'cut') {
@@ -1569,6 +1578,195 @@ function renderOpts() {
     el.append(l);
   }
   if (t == 'text') el.append(fontBar(sel));
+  if (tool == 'bone') el.append(boneIKBar());
+}
+// ===== IK advanced options cho bone tool =====
+// o.ik = {on, min, max, stiff, len, lenLock, ref}; ref = góc tương đối (rad) so với xương cha (hoặc trục X nếu là xương gốc) coi là "0°"
+// min/max (độ) là giới hạn quanh ref; stiff 100 = chặn cứng, thấp hơn = cho vượt một phần (lò xo)
+const normA = a => {
+  a %= 2 * Math.PI;
+  if (a > Math.PI) a -= 2 * Math.PI;
+  else if (a <= -Math.PI) a += 2 * Math.PI;
+  return a;
+};
+// Góc thế giới của xương (gốc -> ngọn)
+function boneAngle(o) {
+  const [a, b] = joints(o);
+  return Math.atan2(b[1] - a[1], b[0] - a[0]);
+}
+// Xương cha của o (nếu có nối)
+const boneParent = o => (o.up ? S.items.find(q => q.id == o.up.id) || null : null);
+// Góc của o so với cha (không có cha: góc thế giới)
+function relAngle(o) {
+  const p = boneParent(o);
+  return normA(boneAngle(o) - (p ? boneAngle(p) : 0));
+}
+// t = góc xoay mong muốn (rad, tính từ lúc bắt đầu kéo), rel0 = góc tương đối lúc bắt đầu kéo -> góc xoay sau khi áp giới hạn
+function ikLimit(o, rel0, t) {
+  const ik = o.ik;
+  if (!ik?.on) return t;
+  const mn = ((ik.min ?? -90) * Math.PI) / 180,
+    mx = ((ik.max ?? 90) * Math.PI) / 180,
+    stiff = Math.min(1, Math.max(0, (ik.stiff ?? 100) / 100)),
+    d = normA(rel0 + t - (ik.ref || 0)),
+    c = Math.min(mx, Math.max(mn, d)),
+    e = c + (d - c) * (1 - stiff);
+  return t + (e - d);
+}
+// Dựng thanh IK advanced (thêm vào #opts khi tool == 'bone')
+function boneIKBar() {
+  const w = document.createElement('div');
+  w.style.cssText = 'display:contents';
+  const o = sel; // hình đang chọn, có thể null
+  if (!o) {
+    const m = document.createElement('span');
+    m.textContent = 'Chọn một xương để đặt giới hạn IK';
+    m.style.cssText = 'font-size:12px;color:var(--mut)';
+    w.append(m);
+    return w;
+  }
+  let before = null;
+  const touch = fn => {
+      before ??= snap();
+      fn();
+      draw();
+    },
+    done = () => {
+      if (before) {
+        commit(before);
+        before = null;
+      }
+    },
+    rebuild = () => {
+      optKey = null;
+      renderOpts();
+    };
+  const sep = txt => {
+    const b = document.createElement('b');
+    b.textContent = txt;
+    b.style.cssText = 'font-size:11px;color:var(--mut);white-space:nowrap';
+    w.append(b);
+  };
+  sep('── Constraint ──');
+  const lCon = document.createElement('label'),
+    chkCon = document.createElement('input');
+  chkCon.type = 'checkbox';
+  chkCon.checked = !!o.ik?.on;
+  chkCon.title = 'Giới hạn góc xoay của xương này so với xương cha';
+  lCon.append(chkCon, 'IK giới hạn góc');
+  chkCon.onchange = () => {
+    touch(() => {
+      if (chkCon.checked)
+        o.ik = Object.assign({min: -90, max: 90, stiff: 100, len: 0, lenLock: 0}, o.ik || {}, {on: 1, ref: relAngle(o)});
+      else delete o.ik;
+    });
+    done();
+    rebuild();
+  };
+  w.append(lCon);
+  const ik = o.ik;
+  const numIn = (lbl, field, mn, mx) => {
+    const l = document.createElement('label'),
+      i = document.createElement('input');
+    i.type = 'number';
+    i.min = mn;
+    i.max = mx;
+    i.value = ik[field] ?? 0;
+    i.style.width = '62px';
+    i.oninput = () => {
+      if (i.value === '' || !isFinite(i.value)) return;
+      const v = Math.min(mx, Math.max(mn, +i.value));
+      touch(() => (ik[field] = v));
+    };
+    i.onchange = () => {
+      i.value = ik[field];
+      done();
+    };
+    l.append(lbl, i);
+    w.append(l);
+  };
+  const slider = (lbl, field, mn, mx) => {
+    const l = document.createElement('label'),
+      i = document.createElement('input'),
+      out = document.createElement('output');
+    i.type = 'range';
+    i.min = mn;
+    i.max = mx;
+    i.value = out.value = ik[field] ?? 0;
+    i.oninput = () => {
+      out.value = i.value;
+      touch(() => (ik[field] = +i.value));
+    };
+    i.onchange = done;
+    l.append(lbl, i, out);
+    w.append(l);
+  };
+  const btn = (txt, title, fn) => {
+    const b = document.createElement('button');
+    b.textContent = txt;
+    b.title = title;
+    b.style.cssText = 'border:1px solid var(--ln);background:var(--fld);border-radius:6px;padding:4px 8px;cursor:pointer';
+    b.onclick = () => {
+      touch(fn);
+      done();
+      rebuild();
+    };
+    w.append(b);
+  };
+  if (ik?.on) {
+    numIn('Góc min (°)', 'min', -180, 0);
+    numIn('Góc max (°)', 'max', 0, 180);
+    slider('Cứng (%)', 'stiff', 0, 100);
+    btn('⌖ Đặt góc hiện tại = 0°', 'Lấy góc hiện tại của xương làm mốc 0° cho min/max', () => (ik.ref = relAngle(o)));
+  }
+  // ----- Độ dài xương (độc lập với giới hạn góc) -----
+  sep('── Độ dài ──');
+  const [ja, jb] = joints(o),
+    curLen = +Math.hypot(jb[0] - ja[0], jb[1] - ja[1]).toFixed(1),
+    info = document.createElement('span');
+  info.textContent = 'Hiện tại: ' + curLen + ' px';
+  info.style.cssText = 'font-size:12px;color:var(--mut)';
+  w.append(info);
+  const lLock = document.createElement('label'),
+    chkLock = document.createElement('input');
+  chkLock.type = 'checkbox';
+  chkLock.checked = !!o.ik?.lenLock;
+  chkLock.title = 'Giữ nguyên độ dài khi kéo khớp (✥ chỉnh offset)';
+  lLock.append(chkLock, 'Khoá độ dài');
+  chkLock.onchange = () => {
+    touch(() => {
+      o.ik = Object.assign({min: -90, max: 90, stiff: 100, ref: relAngle(o)}, o.ik || {});
+      o.ik.lenLock = chkLock.checked ? 1 : 0;
+      if (chkLock.checked) o.ik.len = curLen;
+    });
+    done();
+    rebuild();
+  };
+  w.append(lLock);
+  if (o.ik?.lenLock) {
+    const k = o.ik,
+      l = document.createElement('label'),
+      i = document.createElement('input');
+    i.type = 'number';
+    i.min = 1;
+    i.max = 5000;
+    i.value = Math.round(k.len);
+    i.style.width = '72px';
+    i.onchange = () => {
+      const v = Math.max(1, Math.min(5000, +i.value || k.len));
+      touch(() => {
+        k.len = v;
+        const [r, t] = joints(o),
+          d = Math.hypot(t[0] - r[0], t[1] - r[1]) || 1;
+        setJoint(o, 1, [r[0] + ((t[0] - r[0]) / d) * v, r[1] + ((t[1] - r[1]) / d) * v]);
+      });
+      done();
+      rebuild();
+    };
+    l.append('Độ dài (px)', i);
+    w.append(l);
+  }
+  return w;
 }
 // ===== Làm mượt nét bút =====
 // Làm mượt nét bút: seg > 0 giản lược điểm (kiểu Douglas-Peucker), sm = mức làm mượt, pin = chỉ số giữ nguyên.
@@ -3355,7 +3553,7 @@ function merge() {
   if (!geo) return toast('Kết quả rỗng, giữ nguyên các hình');
   const n = {...(makePath({...base, r: 0}) || base), ...geo, l: base.l, z: true, r: 0};
   delete n.g;
-  for (const k of ['id', 'up', 'lk']) if (base[k]) n[k] = base[k];
+  for (const k of ['id', 'up', 'lk', 'ik']) if (base[k]) n[k] = base[k];
   n.bone = joints(base).map(q => toBone(n, ...q));
   if (!geo.br) delete n.br;
   const b = snap();
@@ -3528,7 +3726,7 @@ function erasedItem(t, geo, z, keep) {
     if (t[k] !== undefined) n[k] = structuredClone(t[k]);
   Object.assign(n, geo, {z, r: 0});
   if (keep) {
-    for (const k of ['id', 'up', 'lk']) if (t[k]) n[k] = t[k];
+    for (const k of ['id', 'up', 'lk', 'ik']) if (t[k]) n[k] = structuredClone(t[k]);
     n.bone = joints(t).map(q => toBone(n, ...q));
   } else n.id = newId();
   return n;
@@ -3594,7 +3792,7 @@ function eraseCut(pts, r, taken) {
       for (const P of pieces) out.push(bare(fromStroke(P), P.closed));
       if (out.length) {
         // mảnh đầu tiên thừa hưởng id và nối xương của hình gốc
-        for (const k of ['id', 'up', 'lk']) if (t[k]) out[0][k] = t[k];
+        for (const k of ['id', 'up', 'lk', 'ik']) if (t[k]) out[0][k] = structuredClone(t[k]);
         out[0].bone = joints(t).map(v => toBone(out[0], ...v));
       }
       if (taken) {
@@ -3845,13 +4043,25 @@ function boneDown(x, y, alt) {
     y,
     root,
     a: Math.atan2(y - root[1], x - root[0]),
+    rel0: relAngle(o),
     // nhóm và các hình con đi theo
     ps: family(members(o)).map(i => ({i, p: structuredClone(i.p), r: i.r || 0, b: box(i)})),
   };
 }
 function boneMove(x, y, shift) {
   if (act.set !== undefined) {
-    setJoint(act.o, act.set, [x, y]);
+    let P = [x, y];
+    const o = act.o,
+      ik = o.ik;
+    // khoá độ dài: ép điểm kéo nằm trên vòng tròn bán kính len quanh khớp còn lại
+    if (ik?.lenLock && ik.len > 0 && !(act.set == 0 && o.up)) {
+      const oth = joints(o)[1 - act.set],
+        dx = x - oth[0],
+        dy = y - oth[1],
+        d = Math.hypot(dx, dy) || 1;
+      P = [oth[0] + (dx / d) * ik.len, oth[1] + (dy / d) * ik.len];
+    }
+    setJoint(o, act.set, P);
     return;
   }
   if (act.move) {
@@ -3859,13 +4069,19 @@ function boneMove(x, y, shift) {
     for (const {i, p} of act.ps) i.p = p.map(v => [v[0] + x - act.x, v[1] + y - act.y]);
     return;
   }
-  let t = Math.atan2(y - act.root[1], x - act.root[0]) - act.a;
-  if (shift) t = (Math.round(t / (Math.PI / 12)) * Math.PI) / 12;
-  for (const {i, p, r, b} of act.ps) {
-    const c = [b.x + b.w / 2, b.y + b.h / 2],
+  // xoay quanh gốc: snap góc rồi áp giới hạn IK của xương đang kéo; con cháu xoay theo nên góc tương đối của chúng không đổi
+  let t = normA(Math.atan2(y - act.root[1], x - act.root[0]) - act.a);
+  const snapDeg = O.bone?.snap || 0;
+  if (shift || snapDeg > 0) {
+    const step = shift ? Math.PI / 12 : (snapDeg * Math.PI) / 180;
+    t = Math.round(t / step) * step;
+  }
+  t = ikLimit(act.o, act.rel0, t);
+  for (const {i: item, p: p0, r: r0, b: b0} of act.ps) {
+    const c = [b0.x + b0.w / 2, b0.y + b0.h / 2],
       n = rot(...c, t, ...act.root);
-    i.p = p.map(v => [v[0] + n[0] - c[0], v[1] + n[1] - c[1]]);
-    i.r = r + t;
+    item.p = p0.map(v => [v[0] + n[0] - c[0], v[1] + n[1] - c[1]]);
+    item.r = r0 + t;
   }
 }
 // ----- Khớp đang chọn và chế độ chỉnh offset -----
@@ -4039,6 +4255,42 @@ function drawBones() {
     g.arc(t.at[0], t.at[1], 14 * u, 0, 7);
     g.stroke();
   }
+  // ----- Vẽ cung IK constraint: cố định theo xương cha + ref, không chạy theo xương đang kéo -----
+  if (sel?.ik?.on) {
+    const ik = sel.ik,
+      [root, tip] = joints(sel),
+      boneLen = Math.hypot(tip[0] - root[0], tip[1] - root[1]) || 40,
+      par = boneParent(sel),
+      base = (par ? boneAngle(par) : 0) + (ik.ref || 0),
+      mn = base + ((ik.min ?? -90) * Math.PI) / 180,
+      mx = base + ((ik.max ?? 90) * Math.PI) / 180,
+      arcR = Math.max(boneLen * 0.55, 20 * u);
+    g.save();
+    g.globalAlpha = 0.6;
+    g.beginPath();
+    g.moveTo(root[0], root[1]);
+    g.arc(root[0], root[1], arcR, mn, mx);
+    g.closePath();
+    g.fillStyle = '#1aa18b44';
+    g.fill();
+    g.strokeStyle = '#1aa18b';
+    g.lineWidth = 1.5 * u;
+    g.stroke();
+    g.setLineDash([3 * u, 2 * u]);
+    for (const a of [mn, mx]) {
+      g.strokeStyle = a === mn ? '#e53935aa' : '#1aa18baa';
+      g.beginPath();
+      g.moveTo(root[0], root[1]);
+      g.lineTo(root[0] + Math.cos(a) * boneLen, root[1] + Math.sin(a) * boneLen);
+      g.stroke();
+    }
+    g.strokeStyle = '#8e24aa'; // mốc 0°
+    g.beginPath();
+    g.moveTo(root[0], root[1]);
+    g.lineTo(root[0] + Math.cos(base) * arcR, root[1] + Math.sin(base) * arcR);
+    g.stroke();
+    g.restore();
+  }
   g.restore();
 }
 // ===== Sửa điểm vector (node) =====
@@ -4049,7 +4301,7 @@ function toPath(o) {
   if (!o || o.t == 'path') return o;
   const np = makePath(o);
   if (!np) return null;
-  for (const k of ['id', 'up', 'lk']) if (o[k]) np[k] = o[k];
+  for (const k of ['id', 'up', 'lk', 'ik']) if (o[k]) np[k] = structuredClone(o[k]);
   if (o.bone) np.bone = joints(o).map(q => toBone(np, ...q));
   const b0 = snap();
   S.items[S.items.indexOf(o)] = np;
