@@ -39,6 +39,7 @@ QUY TẮC
     l.k = tỉ lệ CỤC BỘ (so với cha). Đổi transform = "nướng" phép biến đổi vào mọi hình của object và cả nhánh con (lyCapture + lyApply), object con
     đi theo cha, giá trị cục bộ của con giữ nguyên (như Unity). Xoay / tỉ lệ thế giới = cộng / nhân dọc chuỗi cha (lyWR, lyWK). Đổi cha giữ nguyên thế giới (lyReparent).
     Công cụ 'objxf' (phím W): gizmo kéo tâm / trục X / trục Y = dời, vòng xanh = xoay, ô vuông = đổi cỡ (drawObjGizmo, gizHit, objXfDown / objXfMove). Ô số trong bảng Object: tfSync / tfEdit.
+    Assets (astSpawn, astImport, assetsSync): thư mục / prefab / ảnh / âm thanh, lưu ở S.assets; âm thanh ở AUD + IndexedDB 'aud:'. Mỗi hình vẽ của object là một component Shape (cmpSync, bảng Inspector). Gizmo là COMPONENT của object: l.cmp = {gizmo: {on, rr, col}} (gizCfg, gzEdit, chuẩn hoá trong norm). Có component thì gizmo hiện khi chọn object bằng công cụ Chọn; không có thì dùng mặc định.
   - Kéo thả trong bảng Object bằng con trỏ (chuột / bút / cảm ứng): lyDragStart + lyDrop. Kéo object: giữa hàng = thành con, mép trên / dưới = chèn trước / sau,
     khoảng trống cuối bảng = ra cấp gốc. Kéo hình (dòng hình trong object đang mở): thả lên object = chuyển hình vào object đó, thả lên mép hình khác = chèn trước / sau.
   - Layer panel: nút ▸ mở danh sách object của layer (renderLayers + layerOpen runtime Set);
@@ -1855,7 +1856,7 @@ html[lang='en'] .swg:empty::after {
 <div class="ab"><button id="anWp">Áp dụng Wiggly Paint cho mọi hình</button><button id="anGif">Xuất GIF…</button></div>
 </div>
 <!-- Bên phải: danh sách layer (renderLayers) và thuộc tính (renderProps) -->
-<div id="right"><!-- Bảng Nhóm + Gộp/Cắt khi chọn nhiều hình (renderBool) --><div class="panel" id="boolp"><b>Gộp / Cắt</b><div class="bbtns"><button id="grp" title="Ctrl+G">▣ Nhóm</button><button id="ungrp" title="Ctrl+Shift+G">▢ Rã nhóm</button></div><small>◉ = hình gốc · ✂ bật = dùng để cắt, tắt = gộp vào gốc</small><div id="blist"></div><button id="merge">Merge</button></div><div class="panel" id="layers"><div id="lhead"><button id="laytog"></button><b>Object</b><button id="lchild" style="font-size:14px!important;width:auto;padding:0 6px" title="Thêm object con vào object đang chọn">↳+</button><button id="ladd" title="Thêm object mới (cấp gốc)">+</button></div><div id="llist"></div></div><div class="panel" id="insp"><div class="ihead"><b>Inspector</b></div><div id="ltf"><div class="tfh">Transform · <span id="tfname"></span></div><label>Vị trí<span><input type="number" step="1" data-f="x"><input type="number" step="1" data-f="y"></span></label><label>Xoay (°)<span><input type="number" step="1" data-f="r"></span></label><label>Tỉ lệ<span><input type="number" step="0.05" min="0.01" data-f="k"></span></label><button id="tfreset" title="Đặt lại xoay về 0° và tỉ lệ về 1">Đặt lại xoay &amp; tỉ lệ</button></div></div><div class="panel" id="props"></div></div>
+<div id="right"><!-- Bảng Nhóm + Gộp/Cắt khi chọn nhiều hình (renderBool) --><div class="panel" id="boolp"><b>Gộp / Cắt</b><div class="bbtns"><button id="grp" title="Ctrl+G">▣ Nhóm</button><button id="ungrp" title="Ctrl+Shift+G">▢ Rã nhóm</button></div><small>◉ = hình gốc · ✂ bật = dùng để cắt, tắt = gộp vào gốc</small><div id="blist"></div><button id="merge">Merge</button></div><div class="panel" id="layers"><div id="lhead"><button id="laytog"></button><b>Object</b><button id="lchild" style="font-size:14px!important;width:auto;padding:0 6px" title="Thêm object con vào object đang chọn">↳+</button><button id="ladd" title="Thêm object mới (cấp gốc)">+</button></div><div id="llist"></div></div><div class="panel" id="insp"><div class="ihead"><b>Inspector</b></div><div id="ltf"><div class="tfh">Transform · <span id="tfname"></span></div><label>Vị trí<span><input type="number" step="1" data-f="x"><input type="number" step="1" data-f="y"></span></label><label>Xoay (°)<span><input type="number" step="1" data-f="r"></span></label><label>Tỉ lệ<span><input type="number" step="0.05" min="0.01" data-f="k"></span></label><div class="tfh">Components</div><div id="cmplist"></div><div class="tfh">Component · Gizmo</div><label>Bật gizmo<span><input type="checkbox" id="gzon"></span></label><label>Bán kính vòng<span><input type="number" step="1" min="20" max="300" id="gzrr"></span></label><label>Màu vòng<span><input type="color" id="gzcol"></span></label><button id="tfreset" title="Đặt lại xoay về 0° và tỉ lệ về 1">Đặt lại xoay &amp; tỉ lệ</button></div></div><div class="panel" id="assets"><div class="ihead"><b>Assets</b></div><div id="abar" style="display:flex;gap:2px;flex-wrap:wrap"><button id="afold" title="Thư mục mới">📁+</button><button id="aimp" title="Nhập ảnh / âm thanh">⇪ Nhập</button><button id="apref" title="Lưu object đang chọn thành prefab">▣ Prefab</button><input type="file" id="afile" multiple accept="image/*,audio/*" hidden></div><div id="acrumb" class="tfh"></div><div id="alist"></div></div><div class="panel" id="props"></div></div>
 <!-- Thanh công cụ trái (nút sinh từ T), màu, canvas, xoá -->
 <!-- Thanh chỉnh sửa (nằm trên): Chọn, Sửa điểm, Khoanh, Kéo, Tẩy, Xoá -->
 <div class="panel" id="edit"></div>
@@ -2007,6 +2008,33 @@ const EN = {
 "Xoay (°)": "Rotation (°)",
 "Tỉ lệ": "Scale",
 "Đặt lại xoay & tỉ lệ": "Reset rotation & scale",
+"Component · Gizmo": "Component · Gizmo",
+"Bật gizmo": "Enable gizmo",
+"Components": "Components",
+"Thư mục mới": "New folder",
+"Nhập ảnh / âm thanh": "Import images / audio",
+"⇪ Nhập": "⇪ Import",
+"▣ Prefab": "▣ Prefab",
+"Lưu object đang chọn thành prefab": "Save selected object as prefab",
+"Đổi tên": "Rename",
+"Xoá": "Delete",
+"Tên mới:": "New name:",
+"Tên thư mục:": "Folder name:",
+"Lưu prefab": "Save prefab",
+"Tên prefab (gồm cả object con):": "Prefab name (includes child objects):",
+"Chọn một object để lưu thành prefab": "Select an object to save as a prefab",
+"Thiếu dữ liệu âm thanh": "Audio data is missing",
+"Chỉ nhập ảnh hoặc âm thanh: ": "Only images or audio can be imported: ",
+"Âm thanh lớn hơn 10MB, bỏ qua: ": "Audio larger than 10MB, skipped: ",
+"Không đọc được âm thanh này": "Could not read this audio",
+"Âm thanh không tự lưu được, nhớ xuất file trước khi đóng": "Audio could not be saved automatically, export the file before closing",
+"Bật / tắt component này": "Toggle this component",
+"Nét vẽ": "Stroke",
+"Chữ": "Text",
+"Ảnh": "Image",
+"Hình": "Shape",
+"Bán kính vòng": "Ring radius",
+"Màu vòng": "Ring colour",
 "Đặt lại xoay về 0° và tỉ lệ về 1": "Reset rotation to 0° and scale to 1",
 "Object này đang khoá. Mở 🔒 để biến đổi.": "This object is locked. Unlock 🔒 to transform it.",
 "Object này, các object con và mọi hình bên trong sẽ bị xoá.": "This object, its child objects and every shape inside will be deleted.",
@@ -2617,7 +2645,32 @@ function norm() {
       if (!(Array.isArray(l.o) && l.o.length == 2 && l.o.every(Number.isFinite))) delete l.o;
       if (!Number.isFinite(l.r)) delete l.r;
       if (!(Number.isFinite(l.k) && l.k > 0)) delete l.k;
+      // component: chỉ giữ gizmo {on, rr, col} đã kiểm tra
+      const gz = l.cmp && typeof l.cmp == 'object' && l.cmp.gizmo;
+      if (gz && typeof gz == 'object')
+        l.cmp = {gizmo: {on: gz.on === 0 ? 0 : 1, rr: Number.isFinite(gz.rr) ? Math.max(20, Math.min(300, gz.rr)) : GZ_DEF.rr, col: /^#[0-9a-fA-F]{6}$/.test(gz.col) ? gz.col : GZ_DEF.col}};
+      else delete l.cmp;
     }
+  }
+  // thư viện asset: S.assets = {dirs:[{id,nm,p}], files:[{id,d,k:'prefab'|'img'|'aud',nm,ref|pf}]}
+  {
+    const A = S.assets && typeof S.assets == 'object' ? S.assets : {},
+      str = v => typeof v == 'string' && v.length > 0 && v.length < 80;
+    A.dirs = (Array.isArray(A.dirs) ? A.dirs : []).filter(d => d && str(d.id) && str(d.nm));
+    const dids = new Set(A.dirs.map(d => d.id));
+    for (const d of A.dirs) {
+      d.nm = d.nm.slice(0, 60);
+      if (d.p !== 0 && !dids.has(d.p)) d.p = 0;
+      if (d.p == d.id) d.p = 0;
+    }
+    A.files = (Array.isArray(A.files) ? A.files : []).filter(
+      f => f && str(f.id) && str(f.nm) && (f.k == 'img' || f.k == 'aud' ? str(f.ref) : f.k == 'prefab' && f.pf && Array.isArray(f.pf.layers) && Array.isArray(f.pf.items) && f.pf.layers.some(l => l && l.id == f.pf.root)),
+    );
+    for (const f of A.files) {
+      f.nm = f.nm.slice(0, 60);
+      if (f.d !== 0 && !dids.has(f.d)) f.d = 0;
+    }
+    S.assets = A;
   }
   // timeline kiểu Flash: S.tl = {fps, len, cur, loop, onion, on, tr:{layerId:{kf:{khung:{it:[hình], tw, ez}}}}}
   if (!S.tl || typeof S.tl != 'object') S.tl = {};
@@ -2635,6 +2688,7 @@ function norm() {
   for (const o of S.items) {
     if (!o.id || seen.has(o.id)) o.id = nid();
     seen.add(o.id);
+    if (o.off !== 1) delete o.off; // off = 1: component Shape đang tắt (không vẽ, không chọn)
     if (o.nm !== undefined && (typeof o.nm != 'string' || !o.nm.trim())) delete o.nm; // nm = tên object (tuỳ chọn)
   }
 }
@@ -2646,7 +2700,7 @@ const locked = id => {
   },
   editable = () => shown().filter(o => !locked(o.l));
 // Hình đang hiển thị, theo thứ tự vẽ từ dưới lên: object cha trước, rồi các object con lần lượt (con sau đè con trước)
-const shown = () => lyOrder().filter(x => lyVis(x.l)).flatMap(x => S.items.filter(o => o.l == x.l.id));
+const shown = () => lyOrder().filter(x => lyVis(x.l)).flatMap(x => S.items.filter(o => o.l == x.l.id && !o.off));
 // ===== Object cha - con (kiểu Unity) =====
 // S.layers = các object; l.p = id object cha. Thứ tự mảng quyết định thứ tự giữa các object cùng cha (sau đè trước).
 function lyById(id) {
@@ -2838,6 +2892,7 @@ function kidCap(L) {
 }
 // ----- Ô số Transform trong bảng Object (vị trí / xoay / tỉ lệ cục bộ của object đang chọn) -----
 function tfSync() {
+  assetsSync();
   const P = $('ltf'),
     l = lyById(S.cur);
   if (!P) return;
@@ -2853,6 +2908,89 @@ function tfSync() {
     if (i !== document.activeElement) i.value = +v[i.dataset.f].toFixed(i.dataset.f == 'k' ? 3 : 1);
   }
   $('tfreset').disabled = off;
+  cmpSync(l);
+  const G = l.cmp && l.cmp.gizmo;
+  $('gzon').checked = !!(G && G.on !== 0);
+  for (const k of ['gzrr', 'gzcol']) {
+    $(k).disabled = off || !G;
+    if ($(k) !== document.activeElement) $(k).value = k == 'gzrr' ? gizCfg(l).rr : gizCfg(l).col;
+  }
+}
+// Mỗi hình vẽ thuộc object (o.l == l.id) là một component "Shape" của object đó, như Unity: bấm để chọn, ✕ để gỡ
+const CMP_NAME = {rect: 'Hình chữ nhật', ellipse: 'Hình tròn / elip', path: 'Nét vẽ', text: 'Chữ', img: 'Ảnh'};
+let cmpKey = '';
+function cmpSync(l) {
+  const box = $('cmplist'),
+    its = S.items.filter(o => o.l == l.id),
+    k = l.id + '|' + (sel?.id || 0) + '|' + its.map(o => o.id + (o.nm || '') + (o.off ? 1 : 0)).join(',');
+  if (k == cmpKey) return;
+  cmpKey = k;
+  box.textContent = '';
+  if (!its.length) {
+    const e = document.createElement('div');
+    e.className = 'tfh';
+    e.textContent = '—';
+    box.append(e);
+  }
+  its.forEach((o, i) => {
+    const r = document.createElement('div'),
+      b = document.createElement('button'),
+      x = document.createElement('button'),
+      c = document.createElement('input');
+    r.style.cssText = 'display:flex;gap:2px;align-items:center' + (o.off ? ';opacity:.5' : '');
+    c.type = 'checkbox';
+    c.checked = !o.off;
+    c.title = 'Bật / tắt component này';
+    c.disabled = lyLock(l);
+    c.onchange = () => {
+      if (act || lyLock(l)) return;
+      const bk = snap();
+      if (c.checked) delete o.off;
+      else {
+        o.off = 1;
+        if (sel === o) sel = null;
+        multi = multi.filter(q => q !== o);
+      }
+      commit(bk);
+    };
+    b.style.cssText = 'flex:1;text-align:left;' + (o === sel ? 'font-weight:bold' : '');
+    b.textContent = '▣ ' + (o.nm || tr(CMP_NAME[o.t] || 'Hình') + ' ' + (i + 1));
+    b.onclick = () => {
+      if (act) return;
+      sel = o;
+      multi = [];
+      S.cur = o.l;
+      renderLayersSoon();
+      draw();
+    };
+    x.textContent = '✕';
+    x.style.cssText = 'width:auto;padding:0 6px';
+    x.disabled = lyLock(l);
+    x.onclick = () => {
+      if (act || lyLock(l)) return;
+      const bk = snap();
+      S.items = S.items.filter(q => q !== o);
+      if (sel === o) sel = null;
+      commit(bk);
+    };
+    r.append(c, b, x);
+    box.append(r);
+  });
+}
+function gzEdit(f, v) {
+  const l = lyById(S.cur);
+  if (!l || lyLock(l)) return tfSync();
+  const b = snap(),
+    G = (l.cmp = l.cmp || {}).gizmo;
+  if (f == 'on') {
+    if (v) l.cmp.gizmo = G ? {...G, on: 1} : {...GZ_DEF};
+    else delete l.cmp; // tắt = gỡ component
+  } else if (G) {
+    if (f == 'rr') G.rr = Math.max(20, Math.min(300, +v || GZ_DEF.rr));
+    else G.col = v;
+  }
+  if (l.cmp && !l.cmp.gizmo) delete l.cmp;
+  commit(b);
 }
 function tfEdit(f, v) {
   const l = lyById(S.cur);
@@ -2873,13 +3011,24 @@ function tfEdit(f, v) {
 }
 // ----- Gizmo (công cụ W): tâm = dời tự do, mũi tên = dời theo trục, vòng xanh = xoay, ô vuông = đổi cỡ -----
 const GZ = {ring: 56, arrow: 74, scl: 64};
+// Component gizmo của object: l.cmp.gizmo = {on: 1|0, rr: bán kính vòng xoay, col: màu vòng}. Không có component = gizmo mặc định (công cụ W / bảng Object)
+const GZ_DEF = {on: 1, rr: GZ.ring, col: '#4c8dff'};
+function gizCfg(l) {
+  const c = l && l.cmp && l.cmp.gizmo;
+  return c ? {...GZ_DEF, ...c} : GZ_DEF;
+}
 // Bấm một object trong bảng Object (công cụ Chọn) thì hiện gizmo dời / xoay / đổi cỡ như công cụ W, dùng được cho cả object cha lẫn con
 let objGz = false;
-const gizOn = () => tool == 'objxf' || (objGz && tool == 'select' && !sel && !multi.length);
+const gizOn = () => {
+  const l = lyById(S.cur);
+  if (!l || gizCfg(l).on === 0) return false;
+  return tool == 'objxf' || (tool == 'select' && !sel && !multi.length && (objGz || !!(l.cmp && l.cmp.gizmo)));
+};
 function gizHit(x, y) {
   const l = lyById(S.cur);
-  if (!l) return null;
-  const [cx, cy] = lyOrigin(l),
+  if (!l || !gizOn()) return null;
+  const RR = gizCfg(l).rr,
+    [cx, cy] = lyOrigin(l),
     u = 1 / V.z,
     dx = x - cx,
     dy = y - cy,
@@ -2888,7 +3037,7 @@ function gizHit(x, y) {
   if (Math.hypot(dx, dy - GZ.arrow * u) < 12 * u) return 'my';
   if (Math.hypot(dx + GZ.scl * u, dy + GZ.scl * u) < 12 * u) return 'scl';
   if (r < 11 * u) return 'mv';
-  if (Math.abs(r - GZ.ring * u) < 7 * u) return 'rot';
+  if (Math.abs(r - RR * u) < 7 * u) return 'rot';
   if (dx > 0 && dx < GZ.arrow * u && Math.abs(dy) < 6 * u) return 'mx';
   if (dy > 0 && dy < GZ.arrow * u && Math.abs(dx) < 6 * u) return 'my';
   return null;
@@ -2898,6 +3047,8 @@ function drawObjGizmo() {
   const l = lyById(S.cur);
   if (!l) return;
   const u = 1 / V.z,
+    G = gizCfg(l),
+    RR = G.rr,
     [cx, cy] = lyOrigin(l),
     wr = lyWR(l),
     ds = lyDesc(l),
@@ -2912,14 +3063,14 @@ function drawObjGizmo() {
     g.setLineDash([]);
   }
   g.lineWidth = 2 * u;
-  g.strokeStyle = '#4c8dff';
+  g.strokeStyle = G.col;
   g.beginPath();
-  g.arc(cx, cy, GZ.ring * u, 0, Math.PI * 2);
+  g.arc(cx, cy, RR * u, 0, Math.PI * 2);
   g.stroke();
   g.strokeStyle = '#1aa18b'; // hướng xoay hiện tại của object (thế giới)
   g.beginPath();
   g.moveTo(cx, cy);
-  g.lineTo(cx + Math.cos(wr) * GZ.ring * u, cy + Math.sin(wr) * GZ.ring * u);
+  g.lineTo(cx + Math.cos(wr) * RR * u, cy + Math.sin(wr) * RR * u);
   g.stroke();
   const arrow = (dx, dy, col) => {
     const tx = cx + dx * GZ.arrow * u,
@@ -3309,6 +3460,10 @@ for (const i of $('ltf').querySelectorAll('input[data-f]')) {
   i.onchange = () => tfEdit(i.dataset.f, parseFloat(i.value));
   i.onkeydown = e => e.stopPropagation();
 }
+$('gzon').onchange = e => gzEdit('on', e.target.checked);
+$('gzrr').onchange = e => gzEdit('rr', parseFloat(e.target.value));
+$('gzrr').onkeydown = e => e.stopPropagation();
+$('gzcol').onchange = e => gzEdit('col', e.target.value);
 $('tfreset').onclick = () => {
   const l = lyById(S.cur);
   if (!l || lyLock(l) || act) return;
@@ -4492,6 +4647,7 @@ function fontBar(o) {
 // ===== Ảnh (lưu bằng IndexedDB) =====
 // Cache ảnh: id -> HTMLImageElement
 const IMG = new Map();
+var AUD = new Map(); // id -> dataURL âm thanh (IndexedDB khoá 'aud:' + id)
 // IndexedDB lưu ảnh (dataURL); null nếu không mở được
 const DB = new Promise(r => {
   try {
@@ -4518,7 +4674,8 @@ DB.then(db => {
   q.onsuccess = () => {
     const c = q.result;
     if (!c) return;
-    loadImg(c.key, c.value);
+    if (String(c.key).startsWith('aud:')) AUD.set(String(c.key).slice(4), c.value);
+    else loadImg(c.key, c.value);
     c.continue();
   };
 });
@@ -4556,10 +4713,10 @@ async function storeImage(file) {
   return {id, w: c.width, h: c.height};
 }
 // Chèn ảnh thành hình img, tại at (toạ độ canvas) hoặc giữa màn hình
-async function addImage(file, at) {
+async function addImage(file, at, pre) {
   if (act) return;
   if (locked(S.cur)) return toast('Layer này đang khoá. Mở 🔒 hoặc chọn layer khác.');
-  const r = await storeImage(file);
+  const r = pre || (await storeImage(file));
   if (!r) return;
   const f = Math.min(1, (innerWidth * 0.5) / V.z / r.w, (innerHeight * 0.6) / V.z / r.h),
     w = r.w * f,
@@ -6964,7 +7121,7 @@ function fromStroke(P) {
 // Hình mới thay cho t sau khi tẩy: giữ kiểu dáng / nhóm; keep = giữ id, nối xương
 function erasedItem(t, geo, z, keep) {
   const n = {l: t.l, t: 'path', c: t.c, s: t.s, a: t.a ?? 100, d: t.d || 0};
-  for (const k of ['f', 'fa', 'sa', 'sc', 'nm', 'g', 'gr', 'gs', 'sh', 'gl', 'wg', 'wl', 'wp', 'wa', 'wf', 'wj', 'wn'])
+  for (const k of ['f', 'fa', 'sa', 'sc', 'nm', 'g', 'gr', 'gs', 'sh', 'gl', 'wg', 'wl', 'wp', 'wa', 'wf', 'wj', 'wn', 'off'])
     if (t[k] !== undefined) n[k] = structuredClone(t[k]);
   Object.assign(n, geo, {z, r: 0});
   if (keep) {
@@ -8284,7 +8441,7 @@ cv.onpointerdown = e => {
     showColor();
     return;
   }
-  if (tool == 'select' && objGz && !sel) {
+  if (tool == 'select' && !sel && (objGz || (lyById(S.cur) || {}).cmp)) {
     const l = lyById(S.cur),
       h = l && gizHit(x, y);
     if (h) {
@@ -9580,6 +9737,12 @@ async function saveProject() {
       .replace(/[\\/:*?"<>|]/g, '_') || 'drawing';
   const ids = new Set([...S.items, ...Object.values(S.tl.tr).flatMap(t => Object.values(t.kf).flatMap(k => k.it))].flatMap(imgIds));
   if (S.bgImg) ids.add(S.bgImg.id);
+  for (const f of S.assets.files) {
+    if (f.k == 'img') ids.add(f.ref);
+    if (f.k == 'prefab') for (const o of f.pf.items) imgIds(o).forEach(i => ids.add(i));
+  }
+  const audios = {};
+  for (const f of S.assets.files) if (f.k == 'aud' && AUD.has(f.ref)) audios[f.ref] = AUD.get(f.ref);
   const images = {};
   let miss = 0;
   for (const id of ids) {
@@ -9596,7 +9759,7 @@ async function saveProject() {
   )
     return;
   save(
-    new Blob([JSON.stringify({format: 'cddraw', version: 1, state: S, view: V, images})], {
+    new Blob([JSON.stringify({format: 'cddraw', version: 1, state: S, view: V, images, audios})], {
       type: 'application/json',
     }),
     n + '.cddraw',
@@ -9639,8 +9802,27 @@ async function openProject(file) {
     } catch (e) {}
     if (db) db.transaction('img', 'readwrite').objectStore('img').put(url, id);
   }
+  const amap = {};
+  for (const [old, url] of Object.entries(D.audios || {})) {
+    if (typeof url != 'string' || !url.startsWith('data:audio/')) continue;
+    const id = newId();
+    amap[old] = id;
+    AUD.set(id, url);
+    if (db) db.transaction('img', 'readwrite').objectStore('img').put(url, 'aud:' + id);
+  }
   const b = snap();
   S = D.state;
+  if (S.assets && Array.isArray(S.assets.files))
+    for (const f of S.assets.files) {
+      if (!f) continue;
+      if (f.k == 'img' && map[f.ref]) f.ref = map[f.ref];
+      if (f.k == 'aud' && amap[f.ref]) f.ref = amap[f.ref];
+      if (f.k == 'prefab' && f.pf && Array.isArray(f.pf.items))
+        for (const o of f.pf.items) {
+          if (o.t == 'img' && map[o.img]) o.img = map[o.img];
+          if (o.tx && map[o.tx.id]) o.tx.id = map[o.tx.id];
+        }
+    }
   for (const o of S.items) {
     if (o.t == 'img' && map[o.img]) o.img = map[o.img];
     if (o.tx && map[o.tx.id]) o.tx.id = map[o.tx.id];
@@ -9665,6 +9847,226 @@ $('popen').onclick = () => $('pfile').click();
 $('pfile').onchange = e => {
   openProject(e.target.files[0]);
   e.target.value = '';
+};
+// ===== Assets (kiểu Project của Unity): thư mục, prefab, ảnh, âm thanh =====
+// S.assets lưu cùng bản vẽ (hoàn tác được); dữ liệu ảnh nằm trong IMG / IndexedDB, âm thanh trong AUD.
+var astDir = 0,
+  astKey = '',
+  astPlay = null;
+const astKids = d => ({
+  dirs: S.assets.dirs.filter(x => x.p == d),
+  files: S.assets.files.filter(x => x.d == d),
+});
+function astDelDir(id) {
+  for (const c of S.assets.dirs.filter(x => x.p == id)) astDelDir(c.id);
+  S.assets.files = S.assets.files.filter(f => f.d != id);
+  S.assets.dirs = S.assets.dirs.filter(x => x.id != id);
+}
+function astPrefab(l) {
+  const ds = lyDesc(l);
+  return {
+    root: l.id,
+    layers: S.layers.filter(q => ds.has(q.id)).map(q => structuredClone(q)),
+    items: S.items.filter(o => ds.has(o.l)).map(o => structuredClone(o)),
+  };
+}
+// Đặt một bản của prefab ra bản vẽ (cấp gốc, tâm = giữa màn hình)
+function astSpawn(pf) {
+  const b = snap(),
+    lm = {},
+    gm = {};
+  let id = Math.max(0, ...S.layers.map(l => l.id));
+  for (const q of pf.layers) lm[q.id] = ++id;
+  for (const q of pf.layers) {
+    const n = structuredClone(q);
+    n.id = lm[q.id];
+    if (q.id == pf.root || !lm[q.p]) delete n.p;
+    else n.p = lm[q.p];
+    S.layers.push(n);
+  }
+  const made = [];
+  for (const o of pf.items) {
+    const n = structuredClone(o);
+    n.id = newId();
+    n.l = lm[o.l];
+    if (n.g) n.g = gm[n.g] ||= newId();
+    S.items.push(n);
+    made.push(n);
+  }
+  const root = lyById(lm[pf.root]);
+  lySeed();
+  const cap = lyCapture(root),
+    c = cap.o0,
+    to = [(innerWidth / 2 - V.x) / V.z, (innerHeight / 2 - V.y) / V.z];
+  lyApply(cap, {c, d: 0, k: 1, t: [to[0] - c[0], to[1] - c[1]]});
+  layerOpen.add(root.id);
+  S.cur = root.id;
+  sel = null;
+  multi = [];
+  setTool('select');
+  commit(b);
+}
+function astAudio(f) {
+  if (astPlay) {
+    astPlay.pause();
+    const same = astPlay.fid == f.id;
+    astPlay = null;
+    astKey = '';
+    if (same) return assetsSync();
+  }
+  const url = AUD.get(f.ref);
+  if (!url) return toast('Thiếu dữ liệu âm thanh');
+  astPlay = new Audio(url);
+  astPlay.fid = f.id;
+  astPlay.onended = () => {
+    astPlay = null;
+    astKey = '';
+    assetsSync();
+  };
+  astPlay.play().catch(() => {});
+  astKey = '';
+  assetsSync();
+}
+async function astImport(files) {
+  for (const file of files) {
+    if (file.type.startsWith('image/')) {
+      const r = await storeImage(file);
+      if (!r) continue;
+      const b = snap();
+      S.assets.files.push({id: newId(), d: astDir, k: 'img', nm: file.name.replace(/\.[^.]+$/, '').slice(0, 60) || 'Image', ref: r.id, w: r.w, h: r.h});
+      commit(b);
+    } else if (file.type.startsWith('audio/')) {
+      if (file.size > 10e6) {
+        toast('Âm thanh lớn hơn 10MB, bỏ qua: ' + file.name);
+        continue;
+      }
+      const url = await new Promise(r => {
+          const fr = new FileReader();
+          fr.onload = () => r(fr.result);
+          fr.onerror = () => r(null);
+          fr.readAsDataURL(file);
+        }),
+        id = newId();
+      if (!url || !url.startsWith('data:audio/')) {
+        toast('Không đọc được âm thanh này');
+        continue;
+      }
+      AUD.set(id, url);
+      const db = await DB;
+      if (db) db.transaction('img', 'readwrite').objectStore('img').put(url, 'aud:' + id);
+      else toast('Âm thanh không tự lưu được, nhớ xuất file trước khi đóng');
+      const b = snap();
+      S.assets.files.push({id: newId(), d: astDir, k: 'aud', nm: file.name.replace(/\.[^.]+$/, '').slice(0, 60) || 'Audio', ref: id});
+      commit(b);
+    } else toast('Chỉ nhập ảnh hoặc âm thanh: ' + file.name);
+  }
+}
+function assetsSync() {
+  const box = $('alist');
+  if (!box || !S.assets) return;
+  if (astDir && !S.assets.dirs.some(d => d.id == astDir)) astDir = 0;
+  const {dirs, files} = astKids(astDir),
+    key = astDir + '|' + (astPlay ? astPlay.fid : '') + '|' + S.assets.dirs.map(d => d.id + d.nm + d.p).join(',') + '|' + S.assets.files.map(f => f.id + f.nm + f.d).join(',');
+  if (key == astKey) return;
+  astKey = key;
+  const mk = (t, txt, css) => Object.assign(document.createElement(t), {textContent: txt || ''}, css ? {style: css} : {});
+  const crumb = [];
+  for (let d = S.assets.dirs.find(x => x.id == astDir); d; d = S.assets.dirs.find(x => x.id == d.p)) crumb.unshift(d);
+  const cb = $('acrumb');
+  cb.textContent = '';
+  for (const d of [{id: 0, nm: 'Assets'}, ...crumb]) {
+    const a = mk('a', d.nm, 'cursor:pointer;text-decoration:underline');
+    a.onclick = () => ((astDir = d.id), (astKey = ''), assetsSync());
+    cb.append(a, ' / ');
+  }
+  box.textContent = '';
+  if (!dirs.length && !files.length) box.append(mk('div', '—', 'opacity:.6;padding:2px 4px'));
+  const row = (icon, nm, main, extra, ren, del) => {
+    const r = mk('div', '', 'display:flex;gap:2px;align-items:center;margin:1px 0'),
+      m = mk('button', '', 'flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis');
+    if (icon instanceof Node) m.append(icon, ' ');
+    else m.append(icon + ' ');
+    m.append(nm);
+    m.onclick = main;
+    r.append(m);
+    if (extra) {
+      const e = mk('button', extra[0], 'width:auto;padding:0 6px');
+      e.title = extra[1];
+      e.onclick = extra[2];
+      r.append(e);
+    }
+    const rn = mk('button', '✎', 'width:auto;padding:0 6px'),
+      x = mk('button', '✕', 'width:auto;padding:0 6px');
+    rn.title = 'Đổi tên';
+    x.title = 'Xoá';
+    rn.onclick = ren;
+    x.onclick = del;
+    r.append(rn, x);
+    box.append(r);
+  };
+  const rename = async it => {
+    const n = await ask('Đổi tên', {text: 'Tên mới:', input: it.nm, ok: 'OK'});
+    if (n === null || !n.trim()) return;
+    const b = snap();
+    it.nm = n.trim().slice(0, 60);
+    commit(b);
+  };
+  for (const d of dirs)
+    row(
+      '📁',
+      d.nm,
+      () => ((astDir = d.id), (astKey = ''), assetsSync()),
+      null,
+      () => rename(d),
+      async () => {
+        if (!(await ask('Xoá thư mục "' + d.nm + '"?', {text: 'Mọi thứ bên trong cũng bị xoá (Ctrl+Z để quay lại).', ok: 'Xoá', danger: true}))) return;
+        const b = snap();
+        astDelDir(d.id);
+        commit(b);
+      },
+    );
+  for (const f of files) {
+    let icon = '▣',
+      main,
+      extra = null;
+    if (f.k == 'img') {
+      const im = IMG.get(f.ref);
+      icon = im ? Object.assign(new Image(), {src: im.src, style: 'height:16px;width:16px;object-fit:contain;vertical-align:middle'}) : '🖼';
+      main = () => addImage(null, null, {id: f.ref, w: f.w || 256, h: f.h || 256});
+    } else if (f.k == 'aud') {
+      icon = astPlay && astPlay.fid == f.id ? '■' : '♪';
+      main = () => astAudio(f);
+    } else {
+      icon = '▣';
+      main = () => !act && astSpawn(f.pf);
+    }
+    row(icon, f.nm, main, null, () => rename(f), () => {
+      const b = snap();
+      S.assets.files = S.assets.files.filter(q => q !== f);
+      commit(b);
+    });
+  }
+}
+$('afold').onclick = async () => {
+  const n = await ask('Thư mục mới', {text: 'Tên thư mục:', input: 'Folder', ok: 'Tạo'});
+  if (n === null || !n.trim()) return;
+  const b = snap();
+  S.assets.dirs.push({id: newId(), nm: n.trim().slice(0, 60), p: astDir});
+  commit(b);
+};
+$('aimp').onclick = () => $('afile').click();
+$('afile').onchange = e => {
+  astImport([...e.target.files]);
+  e.target.value = '';
+};
+$('apref').onclick = async () => {
+  const l = lyById(S.cur);
+  if (!l) return toast('Chọn một object để lưu thành prefab');
+  const n = await ask('Lưu prefab', {text: 'Tên prefab (gồm cả object con):', input: l.name, ok: 'Lưu'});
+  if (n === null || !n.trim()) return;
+  const b = snap();
+  S.assets.files.push({id: newId(), d: astDir, k: 'prefab', nm: n.trim().slice(0, 60), pf: astPrefab(l)});
+  commit(b);
 };
 // ===== Popup, phím tắt, zoom, bàn phím =====
 // Các popup; mỗi lúc chỉ mở một
