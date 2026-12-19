@@ -6,7 +6,7 @@ App vẽ offline, 1 file HTML: CSS trong <style>, giao diện HTML, rồi 1 <scr
 Tìm nhanh: các mục lớn đánh dấu "=====".
 
 DỮ LIỆU: S = {bg, bgT (nền trong suốt), bgImg?:{id,s,x,y,t,px}, grid:{on,x,y},
-             layers:[{id,name,vis,lock}] (phần tử 0 nằm dưới cùng), cur (id layer hiện tại), items:[hình]}
+             layers:[{id,name,vis,lock,p?}] = các OBJECT kiểu Unity (p = id object cha, không có = cấp gốc), cur (id object hiện tại), items:[hình]}
 HÌNH: t = pen|path|line|rect|ellipse|tri|text|img, l = id layer, p = mảng điểm [x,y] (toạ độ canvas)
   c màu viền/chữ, f màu tô, s độ dày, a ĐỘ ĐỤC 0..100, sa/fa độ TRONG SUỐT viền/tô 0..100,
   id, up = {id cha, j khớp cha}: nối xương cha - con (xem follow); lk = khoá nối
@@ -32,6 +32,15 @@ QUY TẮC
   - Field lưu trữ (S.items, layer, .cddraw, clipboard) giữ ASCII: id = mã duy nhất tự cấp cho mọi hình;
     nm = tên object tuỳ chọn (chỗ duy nhất được phép tiếng Việt), hiển thị ở bảng Thuộc tính + danh sách nhóm
   - wf = 1 (khi có wg, hình kín): Tô wiggly — vùng tô lấy chính polyline sóng của viền (canvas beginPath / wiggleFillD SVG)
+  - OBJECT CHA - CON (kiểu Unity Hierarchy): S.layers là các object, l.p = id object cha. Thứ tự mảng = thứ tự giữa các object CÙNG CHA.
+    Vẽ theo cây (lyOrder): hình của object cha vẽ trước, rồi lần lượt từng object con (kèm cả nhánh của nó), con đứng sau đè lên con đứng trước.
+    Ẩn / khoá của object cha áp cho cả nhánh (lyVis, lyLock). Bảng Hierarchy: kéo thả để đổi cha / thứ tự (lyReparent).
+  - TRANSFORM OBJECT (kiểu Unity): hình luôn lưu toạ độ THẾ GIỚI. Mỗi object có l.o = [x,y] tâm (pivot, thế giới), l.r = góc xoay CỤC BỘ (radian, so với cha),
+    l.k = tỉ lệ CỤC BỘ (so với cha). Đổi transform = "nướng" phép biến đổi vào mọi hình của object và cả nhánh con (lyCapture + lyApply), object con
+    đi theo cha, giá trị cục bộ của con giữ nguyên (như Unity). Xoay / tỉ lệ thế giới = cộng / nhân dọc chuỗi cha (lyWR, lyWK). Đổi cha giữ nguyên thế giới (lyReparent).
+    Công cụ 'objxf' (phím W): gizmo kéo tâm / trục X / trục Y = dời, vòng xanh = xoay, ô vuông = đổi cỡ (drawObjGizmo, gizHit, objXfDown / objXfMove). Ô số trong bảng Object: tfSync / tfEdit.
+  - Kéo thả trong bảng Object bằng con trỏ (chuột / bút / cảm ứng): lyDragStart + lyDrop. Kéo object: giữa hàng = thành con, mép trên / dưới = chèn trước / sau,
+    khoảng trống cuối bảng = ra cấp gốc. Kéo hình (dòng hình trong object đang mở): thả lên object = chuyển hình vào object đó, thả lên mép hình khác = chèn trước / sau.
   - Layer panel: nút ▸ mở danh sách object của layer (renderLayers + layerOpen runtime Set);
     click dòng object để chọn hình, rê chuột để viền cam drawHover trên canvas
   - gr/gs/bgr: gradient — {t:'l'|'r', a:góc°, s:[[pos,'#hex'],...]}; gr tô (hoặc chữ), gs viền, bgr nền canvas
@@ -997,6 +1006,7 @@ body.noui #uitog {
   display: none;
 }
 #layers.min #llist,
+#layers.min #lchild,
 #layers.min #ladd {
   display: none;
 }
@@ -1012,8 +1022,8 @@ body.noui #uitog {
   position: fixed;
   right: 12px;
   top: 64px;
-  width: 244px;
-  max-height: calc(100dvh - 140px);
+  width: 360px;
+  max-height: calc(100dvh - 120px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1036,11 +1046,11 @@ body.noui #uitog {
   border: 0;
   background: none;
   cursor: pointer;
-  width: 26px;
-  height: 30px;
+  width: 32px;
+  height: 36px;
   padding: 0;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1057,7 +1067,7 @@ body.noui #uitog {
   font-size: 22px !important;
 }
 #llist {
-  max-height: 40dvh;
+  max-height: 55dvh;
   overflow-y: auto;
 }
 .ly {
@@ -1078,17 +1088,130 @@ body.noui #uitog {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
-  line-height: 30px;
+  font-size: 15px;
+  line-height: 38px;
   user-select: none;
 }
 .ly .rn {
   flex: 1;
   min-width: 0;
   margin: 3px;
-  padding: 3px 6px;
-  font-size: 13px;
+  padding: 5px 8px;
+  font-size: 15px;
   border-color: var(--ac);
+}
+/* Hierarchy kiểu Unity: nút thao tác chỉ hiện khi rê chuột / đang chọn; kéo thả để đổi cha hoặc thứ tự */
+#layers .ly .lx {
+  display: none;
+  width: 28px;
+}
+#layers .ly:hover .lx,
+#layers .ly.on .lx {
+  display: inline-flex;
+}
+.ly.dim {
+  opacity: 0.55;
+}
+.ly[data-drop='before'] {
+  box-shadow: 0 -2px 0 0 var(--ac);
+}
+.ly[data-drop='after'] {
+  box-shadow: 0 2px 0 0 var(--ac);
+}
+.ly[data-drop='in'] {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+/* Tay nắm kéo thả, bóng kéo, vùng thả; ô số Transform */
+.dh {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 30px;
+  opacity: 0.45;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ob .dh {
+  line-height: 24px;
+  width: 12px;
+  margin-left: -16px;
+}
+.lyghost {
+  position: fixed;
+  z-index: 99999;
+  pointer-events: none;
+  background: var(--ac);
+  color: #fff;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  opacity: 0.92;
+  box-shadow: var(--sh);
+}
+body.lydragging,
+body.lydragging * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+.ob[data-drop='before'] {
+  box-shadow: 0 -2px 0 0 var(--ac);
+}
+.ob[data-drop='after'] {
+  box-shadow: 0 2px 0 0 var(--ac);
+}
+.ob[data-drop='in'] {
+  outline: 2px solid var(--ac);
+  outline-offset: -2px;
+}
+#llist[data-drop='root'] {
+  outline: 2px dashed var(--ac);
+  outline-offset: -2px;
+}
+#insp {
+  flex-shrink: 0;
+}
+#insp .ihead {
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--ln);
+  font-size: 13px;
+}
+#ltf {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+#ltf .tfh {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ltf label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#ltf label span {
+  display: flex;
+  gap: 4px;
+}
+#ltf input {
+  width: 84px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+#insp #tfreset {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  justify-self: start;
+  font-size: 12px;
+  border: 1px solid var(--ln);
 }
 /* Nhóm layer + danh sách object nằm trong layer */
 .lygrp {
@@ -1429,6 +1552,23 @@ body.noui #uitog {
 }
 
 /* ===== Bảng nổi: kéo thả, ẩn / hiện ===== */
+.prsz {
+  position: fixed;
+  z-index: 3;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  touch-action: none;
+  display: none;
+  opacity: 0.55;
+  background: linear-gradient(135deg, transparent 50%, var(--mut) 50%, var(--mut) 58%, transparent 58%, transparent 72%, var(--mut) 72%, var(--mut) 80%, transparent 80%);
+}
+.prsz:hover {
+  opacity: 1;
+}
+#layers.sized #llist {
+  max-height: none;
+}
 .hid {
   display: none !important;
 }
@@ -1715,7 +1855,7 @@ html[lang='en'] .swg:empty::after {
 <div class="ab"><button id="anWp">Áp dụng Wiggly Paint cho mọi hình</button><button id="anGif">Xuất GIF…</button></div>
 </div>
 <!-- Bên phải: danh sách layer (renderLayers) và thuộc tính (renderProps) -->
-<div id="right"><!-- Bảng Nhóm + Gộp/Cắt khi chọn nhiều hình (renderBool) --><div class="panel" id="boolp"><b>Gộp / Cắt</b><div class="bbtns"><button id="grp" title="Ctrl+G">▣ Nhóm</button><button id="ungrp" title="Ctrl+Shift+G">▢ Rã nhóm</button></div><small>◉ = hình gốc · ✂ bật = dùng để cắt, tắt = gộp vào gốc</small><div id="blist"></div><button id="merge">Merge</button></div><div class="panel" id="layers"><div id="lhead"><button id="laytog"></button><b>Layer</b><button id="ladd" title="Thêm layer">+</button></div><div id="llist"></div></div><div class="panel" id="props"></div></div>
+<div id="right"><!-- Bảng Nhóm + Gộp/Cắt khi chọn nhiều hình (renderBool) --><div class="panel" id="boolp"><b>Gộp / Cắt</b><div class="bbtns"><button id="grp" title="Ctrl+G">▣ Nhóm</button><button id="ungrp" title="Ctrl+Shift+G">▢ Rã nhóm</button></div><small>◉ = hình gốc · ✂ bật = dùng để cắt, tắt = gộp vào gốc</small><div id="blist"></div><button id="merge">Merge</button></div><div class="panel" id="layers"><div id="lhead"><button id="laytog"></button><b>Object</b><button id="lchild" style="font-size:14px!important;width:auto;padding:0 6px" title="Thêm object con vào object đang chọn">↳+</button><button id="ladd" title="Thêm object mới (cấp gốc)">+</button></div><div id="llist"></div></div><div class="panel" id="insp"><div class="ihead"><b>Inspector</b></div><div id="ltf"><div class="tfh">Transform · <span id="tfname"></span></div><label>Vị trí<span><input type="number" step="1" data-f="x"><input type="number" step="1" data-f="y"></span></label><label>Xoay (°)<span><input type="number" step="1" data-f="r"></span></label><label>Tỉ lệ<span><input type="number" step="0.05" min="0.01" data-f="k"></span></label><button id="tfreset" title="Đặt lại xoay về 0° và tỉ lệ về 1">Đặt lại xoay &amp; tỉ lệ</button></div></div><div class="panel" id="props"></div></div>
 <!-- Thanh công cụ trái (nút sinh từ T), màu, canvas, xoá -->
 <!-- Thanh chỉnh sửa (nằm trên): Chọn, Sửa điểm, Khoanh, Kéo, Tẩy, Xoá -->
 <div class="panel" id="edit"></div>
@@ -1856,6 +1996,20 @@ const EN = {
 "Thanh nhỏ phía trên mỗi bảng: kéo ⠿ để di chuyển (bấm đúp: về chỗ cũ), ▾ thu gọn / mở rộng, × ẩn bảng.": "Small bar above each panel: drag ⠿ to move (double-click: back to place), ▾ collapse / expand, × hide the panel.",
 "Thu nhỏ": "Zoom out",
 "Thêm layer": "Add layer",
+"Thêm object mới (cấp gốc)": "Add new object (root level)",
+"Thêm object con vào object đang chọn": "Add a child object to the selected object",
+"Thụt vào: thành con của object phía trên": "Indent: become a child of the object above",
+"Đưa ra ngoài cấp cha": "Outdent: move out of the parent",
+"Kéo để đổi cha / thứ tự": "Drag to change parent / order",
+"Kéo hình vào object khác": "Drag the shape into another object",
+"Biến đổi object": "Transform object",
+"Vị trí": "Position",
+"Xoay (°)": "Rotation (°)",
+"Tỉ lệ": "Scale",
+"Đặt lại xoay & tỉ lệ": "Reset rotation & scale",
+"Đặt lại xoay về 0° và tỉ lệ về 1": "Reset rotation to 0° and scale to 1",
+"Object này đang khoá. Mở 🔒 để biến đổi.": "This object is locked. Unlock 🔒 to transform it.",
+"Object này, các object con và mọi hình bên trong sẽ bị xoá.": "This object, its child objects and every shape inside will be deleted.",
 "Thẳng": "Linear",
 "Thời lượng (ms)": "Duration (ms)",
 "Trong hình": "Inside shape",
@@ -2390,6 +2544,9 @@ const svgi = d => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="curre
     close: svgi('<path d="M6 6l12 12M18 6 6 18"/>'),
     chevd: svgi('<path d="m6 9 6 6 6-6"/>'),
     chevr: svgi('<path d="m9 6 6 6-6 6"/>'),
+    objxf: svgi('<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
+    indent: svgi('<path d="M4 6h16M11 12h9M4 18h16"/><path d="m4 9 4 3-4 3z"/>'),
+    outdent: svgi('<path d="M4 6h16M11 12h9M4 18h16"/><path d="m8 9-4 3 4 3z"/>'),
   };
 // Công cụ: [mã, "biểu tượng|tên", phím tắt]  (biểu tượng chữ chỉ dự phòng; icon thật lấy từ ICO theo mã)
 const T = [
@@ -2406,14 +2563,16 @@ const T = [
   ['ellipse', '◯|Tròn', 'O'],
   ['tri', '△|Tam giác', 'Y'],
   ['line', '╱|Đường', 'L'],
+  ['objxf', '✥|Biến đổi object', 'W'],
 ];
 // Trạng thái bản vẽ trống
 const fresh = () => ({
   bg: '#ffffff',
   items: [],
-  layers: [{id: 1, name: 'Layer 1', vis: true}],
+  layers: [{id: 1, name: 'Object 1', vis: true}],
   cur: 1,
   grid: {on: false, x: 32, y: 32},
+  tl: {fps: 12, len: 24, cur: 0, loop: 1, on: 2, tr: {}},
 });
 // S bản vẽ; past/future ngăn hoàn tác (chuỗi JSON); sel hình đang chọn; act thao tác kéo; before ảnh chụp S lúc nhấn chuột
 let S = fresh(),
@@ -2438,6 +2597,28 @@ function norm() {
     S.items.forEach(o => (o.l = 1));
   }
   if (!S.layers.some(l => l.id == S.cur)) S.cur = S.layers[S.layers.length - 1].id;
+  // p = id object cha (không có = cấp gốc): vá cha không tồn tại, tự làm cha và vòng lặp cha - con
+  {
+    const ids = new Set(S.layers.map(l => l.id));
+    for (const l of S.layers) if (!l.p || !ids.has(l.p) || l.p == l.id) delete l.p;
+    for (const l of S.layers) {
+      const path = new Set([l.id]);
+      for (let q = l; q.p; ) {
+        if (path.has(q.p)) {
+          delete q.p;
+          break;
+        }
+        path.add(q.p);
+        q = S.layers.find(x => x.id == q.p);
+      }
+    }
+    // transform object: o = [x,y] tâm thế giới, r = xoay cục bộ (rad), k = tỉ lệ cục bộ (> 0)
+    for (const l of S.layers) {
+      if (!(Array.isArray(l.o) && l.o.length == 2 && l.o.every(Number.isFinite))) delete l.o;
+      if (!Number.isFinite(l.r)) delete l.r;
+      if (!(Number.isFinite(l.k) && l.k > 0)) delete l.k;
+    }
+  }
   // timeline kiểu Flash: S.tl = {fps, len, cur, loop, onion, on, tr:{layerId:{kf:{khung:{it:[hình], tw, ez}}}}}
   if (!S.tl || typeof S.tl != 'object') S.tl = {};
   const T = S.tl;
@@ -2459,30 +2640,481 @@ function norm() {
 }
 norm();
 // locked: layer bị khoá? editable: hình chọn/sửa được (layer hiện và không khoá)
-const locked = id => !!S.layers.find(l => l.id == id)?.lock,
+const locked = id => {
+    const l = lyById(id);
+    return !!l && lyLock(l);
+  },
   editable = () => shown().filter(o => !locked(o.l));
-// Hình đang hiển thị, theo thứ tự vẽ từ dưới lên
-const shown = () => S.layers.filter(l => l.vis).flatMap(l => S.items.filter(o => o.l == l.id));
+// Hình đang hiển thị, theo thứ tự vẽ từ dưới lên: object cha trước, rồi các object con lần lượt (con sau đè con trước)
+const shown = () => lyOrder().filter(x => lyVis(x.l)).flatMap(x => S.items.filter(o => o.l == x.l.id));
+// ===== Object cha - con (kiểu Unity) =====
+// S.layers = các object; l.p = id object cha. Thứ tự mảng quyết định thứ tự giữa các object cùng cha (sau đè trước).
+function lyById(id) {
+  return S.layers.find(l => l.id == id);
+}
+function lyKids(id) {
+  return S.layers.filter(l => (l.p || 0) == id);
+}
+// object l và các tổ tiên của nó (từ l lên gốc)
+function lyUp(l) {
+  const a = [];
+  for (let q = l; q && a.length < 99; q = lyById(q.p)) a.push(q);
+  return a;
+}
+// object l và mọi con cháu (tập id)
+function lyDesc(l) {
+  const s = new Set([l.id]);
+  let n;
+  do {
+    n = s.size;
+    for (const q of S.layers) if (s.has(q.p)) s.add(q.id);
+  } while (s.size != n);
+  return s;
+}
+// Thứ tự vẽ theo cây (duyệt sâu): [{l: object, d: độ sâu}], cha đứng trước con
+function lyOrder() {
+  const out = [],
+    seen = new Set(),
+    walk = (pid, d) => {
+      for (const l of S.layers)
+        if ((l.p || 0) == pid && !seen.has(l.id)) {
+          seen.add(l.id);
+          out.push({l, d});
+          walk(l.id, d + 1);
+        }
+    };
+  walk(0, 0);
+  for (const l of S.layers) if (!seen.has(l.id)) out.push({l, d: 0}); // phòng dữ liệu lỗi
+  return out;
+}
+// Hiện / khoá hiệu lực: cha ẩn hoặc khoá thì cả nhánh con ẩn hoặc khoá
+function lyVis(l) {
+  return lyUp(l).every(q => q.vis);
+}
+function lyLock(l) {
+  return lyUp(l).some(q => q.lock);
+}
+// Đổi cha / thứ tự: where = 'in' (thành con cuối của t, vẽ trên cùng) | 'before' | 'after' (anh em của t)
+// Giữ nguyên vị trí, xoay, tỉ lệ THẾ GIỚI (như Unity khi kéo trong Hierarchy): giá trị cục bộ được tính lại
+function lyReparent(l, t, where) {
+  if (l === t || lyUp(t).includes(l)) return false; // không thả vào chính nó hoặc con cháu của nó
+  lyOrigin(l);
+  const wr = lyWR(l),
+    wk = lyWK(l);
+  S.layers.splice(S.layers.indexOf(l), 1);
+  if (where == 'in') {
+    l.p = t.id;
+    S.layers.push(l);
+    layerOpen.add(t.id);
+  } else {
+    if (t.p) l.p = t.p;
+    else delete l.p;
+    S.layers.splice(S.layers.indexOf(t) + (where == 'after' ? 1 : 0), 0, l);
+  }
+  lyKeepWorld(l, wr, wk);
+}
+// Đưa object ra cấp gốc (đứng cuối = vẽ trên cùng)
+function lyToRoot(l) {
+  lyOrigin(l);
+  const wr = lyWR(l),
+    wk = lyWK(l);
+  S.layers.splice(S.layers.indexOf(l), 1);
+  delete l.p;
+  S.layers.push(l);
+  lyKeepWorld(l, wr, wk);
+}
+// Sau khi đổi cha: tính lại xoay / tỉ lệ cục bộ để xoay / tỉ lệ thế giới (wr, wk) không đổi
+function lyKeepWorld(l, wr, wk) {
+  const par = l.p && lyById(l.p),
+    r = wr - (par ? lyWR(par) : 0),
+    k = wk / (par ? lyWK(par) : 1);
+  if (Math.abs(r) > 1e-9) l.r = r;
+  else delete l.r;
+  if (Math.abs(k - 1) > 1e-9) l.k = k;
+  else delete l.k;
+}
+// ===== Transform object (kiểu Unity) =====
+// Tâm (pivot) thế giới của object; chưa có thì lấy tâm khung bao của cả nhánh (hoặc tâm của cha / giữa màn hình nếu trống)
+function lyOrigin(l) {
+  if (!l.o) {
+    const ds = lyDesc(l),
+      its = S.items.filter(o => ds.has(o.l)),
+      par = l.p && lyById(l.p);
+    if (its.length) {
+      const b = bounds(its);
+      l.o = [b.x + b.w / 2, b.y + b.h / 2];
+    } else l.o = par ? [...lyOrigin(par)] : lyViewCenter();
+  }
+  return l.o;
+}
+function lyViewCenter() {
+  return [(cv.clientWidth / 2 - V.x) / V.z, (cv.clientHeight / 2 - V.y) / V.z];
+}
+// Xoay / tỉ lệ thế giới = cộng / nhân dọc chuỗi cha
+function lyWR(l) {
+  return lyUp(l).reduce((a, q) => a + (q.r || 0), 0);
+}
+function lyWK(l) {
+  return lyUp(l).reduce((a, q) => a * (q.k || 1), 1);
+}
+// Vị trí cục bộ (so với tâm + xoay + tỉ lệ của cha) <-> thế giới
+function lyLocalPos(l) {
+  const o = lyOrigin(l),
+    par = l.p && lyById(l.p);
+  if (!par) return [...o];
+  const po = lyOrigin(par),
+    k = lyWK(par),
+    v = rot(o[0] - po[0], o[1] - po[1], -lyWR(par), 0, 0);
+  return [v[0] / k, v[1] / k];
+}
+function lyToWorld(par, p) {
+  if (!par) return [...p];
+  const po = lyOrigin(par),
+    k = lyWK(par),
+    v = rot(p[0] * k, p[1] * k, lyWR(par), 0, 0);
+  return [po[0] + v[0], po[1] + v[1]];
+}
+// Chụp hình + tâm của object và cả nhánh con, để biến đổi lặp lại từ trạng thái gốc (kéo gizmo)
+function lyCapture(l) {
+  const ds = lyDesc(l);
+  return {
+    l,
+    o0: [...lyOrigin(l)],
+    r0: l.r || 0,
+    k0: l.k || 1,
+    items: S.items.filter(o => ds.has(o.l)).map(o => ({o, p: structuredClone(o.p), r: o.r || 0, s: o.s, b: box(o)})),
+    lays: S.layers.filter(q => ds.has(q.id)).map(q => ({q, o: [...lyOrigin(q)]})),
+  };
+}
+// Áp M = {c: tâm, d: góc xoay (rad), k: tỉ lệ, t: [dx,dy]} (tỉ lệ -> xoay quanh c -> dời t) lên bản chụp.
+// Luôn tính từ trạng thái đã chụp nên gọi nhiều lần không cộng dồn sai số. Giống xoay / đổi cỡ nhóm hình: xoay hình = xoay tâm hình quanh c + cộng vào o.r
+function lyApply(cap, M) {
+  const [cx, cy] = M.c,
+    k = M.k,
+    d = M.d,
+    [tx, ty] = M.t;
+  for (const it of cap.items) {
+    const o = it.o,
+      C = [it.b.x + it.b.w / 2, it.b.y + it.b.h / 2],
+      C2 = [cx + (C[0] - cx) * k, cy + (C[1] - cy) * k],
+      C3 = rot(C2[0], C2[1], d, cx, cy),
+      sx = C3[0] - C2[0] + tx,
+      sy = C3[1] - C2[1] + ty;
+    o.p = it.p.map(v => [cx + (v[0] - cx) * k + sx, cy + (v[1] - cy) * k + sy]);
+    if (d) o.r = it.r + d;
+    else if (o.r !== undefined) o.r = it.r;
+    if (o.sc && isFinite(it.s)) o.s = Math.max(0.1, it.s * k); // viền bật "đổi cỡ theo" cũng scale
+  }
+  for (const q of cap.lays) {
+    const w = rot(cx + (q.o[0] - cx) * k, cy + (q.o[1] - cy) * k, d, cx, cy);
+    q.q.o = [w[0] + tx, w[1] + ty];
+  }
+  const l = cap.l,
+    r = cap.r0 + d,
+    kk = cap.k0 * k;
+  if (Math.abs(r) > 1e-9) l.r = r;
+  else delete l.r;
+  if (Math.abs(kk - 1) > 1e-9) l.k = kk;
+  else delete l.k;
+}
+// Bản chụp các object CON (cả nhánh) của những object chứa hình L, để kéo / xoay hình cha thì hình con đi theo (như Unity)
+// Cùng định dạng lyCapture nên dùng lyApply; không đụng tới transform cục bộ của object (l = đối tượng tạm)
+function kidCap(L) {
+  const own = new Set(L.map(o => o.l)),
+    ds = new Set();
+  for (const id of own) {
+    const l = lyById(id);
+    if (l) lyDesc(l).forEach(i => ds.add(i));
+  }
+  own.forEach(i => ds.delete(i));
+  return {
+    l: {},
+    o0: [0, 0],
+    r0: 0,
+    k0: 1,
+    items: S.items.filter(o => ds.has(o.l) && !L.includes(o)).map(o => ({o, p: structuredClone(o.p), r: o.r || 0, s: o.s, b: box(o)})),
+    lays: S.layers.filter(q => ds.has(q.id)).map(q => ({q, o: [...lyOrigin(q)]})),
+  };
+}
+// ----- Ô số Transform trong bảng Object (vị trí / xoay / tỉ lệ cục bộ của object đang chọn) -----
+function tfSync() {
+  const P = $('ltf'),
+    l = lyById(S.cur);
+  if (!P) return;
+  P.style.display = l ? '' : 'none';
+  $('insp').style.display = l ? '' : 'none';
+  if (!l) return;
+  const lp = lyLocalPos(l),
+    v = {x: lp[0], y: lp[1], r: ((l.r || 0) * 180) / Math.PI, k: l.k || 1},
+    off = lyLock(l);
+  $('tfname').textContent = l.name;
+  for (const i of P.querySelectorAll('input[data-f]')) {
+    i.disabled = off;
+    if (i !== document.activeElement) i.value = +v[i.dataset.f].toFixed(i.dataset.f == 'k' ? 3 : 1);
+  }
+  $('tfreset').disabled = off;
+}
+function tfEdit(f, v) {
+  const l = lyById(S.cur);
+  if (!l || lyLock(l) || !isFinite(v) || (f == 'k' && v <= 0)) return tfSync();
+  const b = snap(),
+    cap = lyCapture(l),
+    c = cap.o0,
+    M = {c, d: 0, k: 1, t: [0, 0]};
+  if (f == 'x' || f == 'y') {
+    const lp = lyLocalPos(l);
+    lp[f == 'x' ? 0 : 1] = v;
+    const w = lyToWorld(l.p && lyById(l.p), lp);
+    M.t = [w[0] - c[0], w[1] - c[1]];
+  } else if (f == 'r') M.d = ((v - (cap.r0 * 180) / Math.PI) * Math.PI) / 180;
+  else M.k = v / cap.k0;
+  lyApply(cap, M);
+  commit(b);
+}
+// ----- Gizmo (công cụ W): tâm = dời tự do, mũi tên = dời theo trục, vòng xanh = xoay, ô vuông = đổi cỡ -----
+const GZ = {ring: 56, arrow: 74, scl: 64};
+// Bấm một object trong bảng Object (công cụ Chọn) thì hiện gizmo dời / xoay / đổi cỡ như công cụ W, dùng được cho cả object cha lẫn con
+let objGz = false;
+const gizOn = () => tool == 'objxf' || (objGz && tool == 'select' && !sel && !multi.length);
+function gizHit(x, y) {
+  const l = lyById(S.cur);
+  if (!l) return null;
+  const [cx, cy] = lyOrigin(l),
+    u = 1 / V.z,
+    dx = x - cx,
+    dy = y - cy,
+    r = Math.hypot(dx, dy);
+  if (Math.hypot(dx - GZ.arrow * u, dy) < 12 * u) return 'mx';
+  if (Math.hypot(dx, dy - GZ.arrow * u) < 12 * u) return 'my';
+  if (Math.hypot(dx + GZ.scl * u, dy + GZ.scl * u) < 12 * u) return 'scl';
+  if (r < 11 * u) return 'mv';
+  if (Math.abs(r - GZ.ring * u) < 7 * u) return 'rot';
+  if (dx > 0 && dx < GZ.arrow * u && Math.abs(dy) < 6 * u) return 'mx';
+  if (dy > 0 && dy < GZ.arrow * u && Math.abs(dx) < 6 * u) return 'my';
+  return null;
+}
+function drawObjGizmo() {
+  if (!gizOn()) return;
+  const l = lyById(S.cur);
+  if (!l) return;
+  const u = 1 / V.z,
+    [cx, cy] = lyOrigin(l),
+    wr = lyWR(l),
+    ds = lyDesc(l),
+    its = S.items.filter(o => ds.has(o.l));
+  g.save();
+  if (its.length) {
+    const b = bounds(its);
+    g.strokeStyle = '#1aa18b';
+    g.lineWidth = u;
+    g.setLineDash([5 * u, 4 * u]);
+    g.strokeRect(b.x, b.y, b.w, b.h);
+    g.setLineDash([]);
+  }
+  g.lineWidth = 2 * u;
+  g.strokeStyle = '#4c8dff';
+  g.beginPath();
+  g.arc(cx, cy, GZ.ring * u, 0, Math.PI * 2);
+  g.stroke();
+  g.strokeStyle = '#1aa18b'; // hướng xoay hiện tại của object (thế giới)
+  g.beginPath();
+  g.moveTo(cx, cy);
+  g.lineTo(cx + Math.cos(wr) * GZ.ring * u, cy + Math.sin(wr) * GZ.ring * u);
+  g.stroke();
+  const arrow = (dx, dy, col) => {
+    const tx = cx + dx * GZ.arrow * u,
+      ty = cy + dy * GZ.arrow * u;
+    g.strokeStyle = g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(tx, ty);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(tx + dx * 10 * u, ty + dy * 10 * u);
+    g.lineTo(tx - dy * 6 * u, ty + dx * 6 * u);
+    g.lineTo(tx + dy * 6 * u, ty - dx * 6 * u);
+    g.closePath();
+    g.fill();
+  };
+  arrow(1, 0, '#e53935');
+  arrow(0, 1, '#2e9e48');
+  g.strokeStyle = g.fillStyle = '#e5a000';
+  g.lineWidth = u;
+  g.beginPath();
+  g.moveTo(cx, cy);
+  g.lineTo(cx - GZ.scl * u, cy - GZ.scl * u);
+  g.stroke();
+  g.fillRect(cx - GZ.scl * u - 5 * u, cy - GZ.scl * u - 5 * u, 10 * u, 10 * u);
+  g.fillStyle = '#fff';
+  g.strokeStyle = '#1aa18b';
+  g.lineWidth = 2 * u;
+  g.beginPath();
+  g.arc(cx, cy, 6 * u, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+function objXfDown(l, h, x, y) {
+  const cap = lyCapture(l),
+    c = cap.o0;
+  act = {m: 'oxf', k: h, cap, x, y, a: Math.atan2(y - c[1], x - c[0]), d: Math.hypot(x - c[0], y - c[1]) || 1};
+}
+function objXfMove(x, y, shift) {
+  const {cap, k} = act,
+    c = cap.o0,
+    M = {c, d: 0, k: 1, t: [0, 0]};
+  if (k == 'mv') M.t = [x - act.x, y - act.y];
+  else if (k == 'mx') M.t = [x - act.x, 0];
+  else if (k == 'my') M.t = [0, y - act.y];
+  else if (k == 'rot') {
+    let a = Math.atan2(y - c[1], x - c[0]) - act.a;
+    if (shift) a = (Math.round(a / (Math.PI / 12)) * Math.PI) / 12;
+    M.d = a;
+  } else M.k = Math.min(20, Math.max(0.05, Math.hypot(x - c[0], y - c[1]) / act.d));
+  lyApply(cap, M);
+}
+// Thêm các object vào <select>, theo cây, có thụt lề
+function lyOptions(sel) {
+  for (const {l, d} of lyOrder()) sel.add(new Option('\u2003'.repeat(d) + (d ? '↳ ' : '') + l.name + (lyLock(l) ? ' 🔒' : ''), l.id));
+}
 // ===== Layer =====
-// Dựng lại danh sách layer (layer trên cùng hiện đầu tiên) kèm object của từng layer
-const layerOpen = new Set(); // layer nào đang mở danh sách object (chỉ runtime, không lưu vào S)
+// Bảng Hierarchy kiểu Unity: object cha rồi tới các object con (thụt lề), từ trên xuống = thứ tự vẽ (dưới đè lên trên)
+const layerOpen = new Set(); // object nào đang mở (hiện hình của nó + các object con); chỉ runtime, không lưu vào S
+const layerSeen = new Set(); // object cha đã được tự mở một lần
 let lHover = null; // object đang rê chuột trong danh sách layer
+// object cha mới xuất hiện thì tự mở một lần để thấy các object con
+function lySeed() {
+  for (const l of S.layers)
+    if (l.p && !layerSeen.has(l.p)) {
+      layerSeen.add(l.p);
+      layerOpen.add(l.p);
+    }
+}
+// Kéo thả trong bảng bằng con trỏ (chuột / bút / cảm ứng; cảm ứng kéo bằng tay nắm ⠿)
+//  kind 'layer': kéo object -> thả giữa hàng = thành con, mép trên / dưới = chèn trước / sau, khoảng trống cuối bảng = ra cấp gốc
+//  kind 'item' : kéo hình -> thả lên object = chuyển hình vào object đó, thả lên mép hình khác = chèn trước / sau (đổi cả thứ tự vẽ)
+function lyDragStart(e, kind, src, now) {
+  if (act || e.button) return;
+  const L = $('llist'),
+    sx = e.clientX,
+    sy = e.clientY;
+  let moving = null,
+    ghost = null;
+  if (kind == 'item') {
+    moving = [...new Set((multi.includes(src) ? multi : [src]).flatMap(members))].filter(o => !locked(o.l));
+    if (!moving.length) return;
+  }
+  const clear = () => {
+      L.querySelectorAll('[data-drop]').forEach(x => delete x.dataset.drop);
+      delete L.dataset.drop;
+    },
+    find = ev => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ly,.ob[data-oid]');
+      if (!el || !L.contains(el)) {
+        const q = L.getBoundingClientRect(),
+          last = L.lastElementChild?.getBoundingClientRect();
+        const ok = kind == 'layer' && (!last || ev.clientY > last.bottom) && ev.clientX >= q.left && ev.clientX <= q.right && ev.clientY <= q.bottom + 40;
+        return ok ? {el: L, zone: 'root'} : null;
+      }
+      const q = el.getBoundingClientRect(),
+        y = (ev.clientY - q.top) / q.height;
+      if (el.classList.contains('ly')) {
+        const l = lyById(el.dataset.lid);
+        if (!l) return null;
+        if (kind == 'layer') return l === src || lyUp(l).includes(src) ? null : {el, l, zone: y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'in'};
+        return lyLock(l) ? null : {el, l, zone: 'in'};
+      }
+      const o = S.items.find(x => x.id == el.dataset.oid),
+        l = o && lyById(o.l);
+      if (!l) return null;
+      if (kind == 'layer') return l === src || lyUp(l).includes(src) ? null : {el, l, zone: 'in'};
+      return moving.includes(o) || lyLock(l) ? null : {el, l, o, zone: y < 0.5 ? 'before' : 'after'};
+    },
+    move = ev => {
+      if (!ghost) {
+        if (!now && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        ghost = document.createElement('div');
+        ghost.className = 'lyghost';
+        ghost.textContent = kind == 'layer' ? src.name : moving.length > 1 ? moving.length + ' ×' : src.nm || TYPE[src.t];
+        document.body.append(ghost);
+        document.body.classList.add('lydragging');
+      }
+      ev.preventDefault();
+      ghost.style.left = ev.clientX + 14 + 'px';
+      ghost.style.top = ev.clientY + 10 + 'px';
+      clear();
+      const tg = find(ev);
+      if (tg) tg.el.dataset.drop = tg.zone;
+      const q = L.getBoundingClientRect(); // tự cuộn khi kéo gần mép trên / dưới bảng
+      if (ev.clientY < q.top + 18) L.scrollTop -= 8;
+      else if (ev.clientY > q.bottom - 18) L.scrollTop += 8;
+    },
+    end = ev => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      clear();
+      ghost?.remove();
+      document.body.classList.remove('lydragging');
+      if (!ghost || ev.type == 'pointercancel') return;
+      const tg = find(ev);
+      if (tg) lyDrop(kind, src, moving, tg);
+    };
+  addEventListener('pointermove', move, {passive: false});
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
+}
+function lyDrop(kind, src, moving, tg) {
+  const s0 = snap();
+  if (kind == 'layer') {
+    if (tg.zone == 'root') lyToRoot(src);
+    else if (lyReparent(src, tg.l, tg.zone) === false) return;
+  } else {
+    S.items = S.items.filter(o => !moving.includes(o));
+    moving.forEach(o => (o.l = tg.l.id));
+    if (tg.o) S.items.splice(S.items.indexOf(tg.o) + (tg.zone == 'after' ? 1 : 0), 0, ...moving);
+    else S.items.push(...moving);
+    S.cur = tg.l.id;
+    layerOpen.add(tg.l.id);
+  }
+  commit(s0);
+  showColor();
+}
 function renderLayers() {
   const L = $('llist');
   L.textContent = '';
   lHover = null;
-  [...S.layers].reverse().forEach(l => {
-    const i = S.layers.indexOf(l),
+  lySeed();
+  let skip = -1; // độ sâu của object đang thu gọn: bỏ qua các object con của nó
+  for (const {l, d} of lyOrder()) {
+    if (skip >= 0) {
+      if (d > skip) continue;
+      skip = -1;
+    }
+    const sb = lyKids(l.p || 0),
+      si = sb.indexOf(l),
+      open = layerOpen.has(l.id),
       grp = document.createElement('div'),
-      r = document.createElement('div');
+      r = document.createElement('div'),
+      dh = document.createElement('b');
     grp.className = 'lygrp';
-    r.className = 'ly' + (l.id == S.cur ? ' on' : '');
-    const btn = (t, title, fn, off) => {
+    r.className = 'ly' + (l.id == S.cur ? ' on' : '') + (l.vis && !lyVis(l) ? ' dim' : '');
+    r.style.marginLeft = d * 12 + 'px';
+    r.dataset.lid = l.id;
+    dh.className = 'dh';
+    dh.textContent = '⠿';
+    dh.title = 'Kéo để đổi cha / thứ tự';
+    dh.onpointerdown = e => {
+      e.stopPropagation();
+      lyDragStart(e, 'layer', l, true);
+    };
+    const btn = (t, title, fn, off, cls) => {
       const b = document.createElement('button');
       if (t.startsWith('<svg')) b.innerHTML = t;
       else b.textContent = t;
       b.title = title;
       b.disabled = !!off;
+      if (cls) b.className = cls;
       b.onclick = async e => {
         e.stopPropagation();
         if (act) return;
@@ -2499,13 +3131,17 @@ function renderLayers() {
     const n = document.createElement('span');
     n.textContent = l.name;
     n.title = 'Nhấp đúp để đổi tên';
-    const move = k => {
-      S.layers.splice(i, 1);
-      S.layers.splice(i + k, 0, l);
+    // đổi thứ tự giữa các object cùng cha: k = -1 lên (vẽ sớm hơn), +1 xuống (vẽ sau, đè lên)
+    const moveSib = k => {
+      const t = sb[si + k];
+      if (!t) return false;
+      S.layers.splice(S.layers.indexOf(l), 1);
+      S.layers.splice(S.layers.indexOf(t) + (k > 0 ? 1 : 0), 0, l);
     };
     r.append(
-      btn(layerOpen.has(l.id) ? ICO.chevd : ICO.chevr, 'Mở / thu danh sách object của layer', () => {
-        layerOpen.has(l.id) ? layerOpen.delete(l.id) : layerOpen.add(l.id);
+      dh,
+      btn(open ? ICO.chevd : ICO.chevr, 'Mở / thu danh sách object của layer', () => {
+        open ? layerOpen.delete(l.id) : layerOpen.add(l.id);
         renderLayers();
         return false; // chỉ đổi giao diện, không tạo bước hoàn tác
       }),
@@ -2516,57 +3152,83 @@ function renderLayers() {
         l.lock = !l.lock;
       }),
       n,
-      btn(ICO.edit, 'Đổi tên', () => {
-        renameLayer(n, l);
-        return false;
-      }),
-      btn(ICO.up, 'Đưa lên', () => move(1), i == S.layers.length - 1),
-      btn(ICO.down, 'Đưa xuống', () => move(-1), i == 0),
+      btn(
+        ICO.edit,
+        'Đổi tên',
+        () => {
+          renameLayer(n, l);
+          return false;
+        },
+        false,
+        'lx',
+      ),
+      btn(ICO.up, 'Đưa lên', () => moveSib(-1), si <= 0, 'lx'),
+      btn(ICO.down, 'Đưa xuống', () => moveSib(1), si >= sb.length - 1, 'lx'),
+      btn(ICO.indent, 'Thụt vào: thành con của object phía trên', () => lyReparent(l, sb[si - 1], 'in'), si <= 0, 'lx'),
+      btn(ICO.outdent, 'Đưa ra ngoài cấp cha', () => lyReparent(l, lyById(l.p), 'after'), !l.p, 'lx'),
       btn(
         '×',
         'Xoá layer',
         async () => {
+          const ds = lyDesc(l);
           if (
-            S.items.some(o => o.l == l.id) &&
+            (ds.size > 1 || S.items.some(o => ds.has(o.l))) &&
             !(await ask('Xoá layer?', {
-              text: '"' + l.name + '" và mọi hình trong đó sẽ bị xoá.',
+              text: ds.size > 1 ? 'Object này, các object con và mọi hình bên trong sẽ bị xoá.' : '"' + l.name + '" và mọi hình trong đó sẽ bị xoá.',
               ok: 'Xoá',
               danger: true,
             }))
           )
             return false;
-          S.items = S.items.filter(o => o.l != l.id);
-          S.layers.splice(i, 1);
+          S.items = S.items.filter(o => !ds.has(o.l));
+          S.layers = S.layers.filter(q => !ds.has(q.id));
+          if (ds.has(S.cur)) S.cur = l.p || 0;
           norm();
         },
-        S.layers.length == 1 || l.lock,
+        S.layers.length == lyDesc(l).size || lyLock(l),
+        'lx',
       ),
     );
     r.onclick = () => {
-      if (S.cur == l.id || act) return;
+      if (act) return;
+      if (tool == 'select') (objGz = true), (multi = []), (mq = null);
+      if (S.cur == l.id) return tool == 'select' && draw();
       S.cur = l.id;
       sel = null;
       store();
       draw();
       showColor();
     };
+    r.onpointerdown = e => {
+      if (e.pointerType != 'touch' && !e.target.closest('button,input,.dh')) lyDragStart(e, 'layer', l, false);
+    };
     n.ondblclick = () => renameLayer(n, l);
     grp.append(r);
-    // object của layer, hiện từ trên xuống (đảo thứ tự vẽ); tên object nếu có
-    if (layerOpen.has(l.id)) {
-      const its = S.items.filter(o => o.l == l.id).reverse();
+    // hình của object (vẽ trước các object con), từ trên xuống = thứ tự vẽ; tên hình nếu có
+    if (open) {
+      const its = S.items.filter(o => o.l == l.id);
       its.forEach((o, k) => {
         const d2 = document.createElement('div'),
+          h2 = document.createElement('b'),
           sw = document.createElement('i'),
           nm = document.createElement('span');
         d2.className = 'ob' + (sel == o || multi.includes(o) ? ' on' : '');
+        d2.style.marginLeft = d * 12 + 'px';
+        d2.dataset.oid = o.id;
+        h2.className = 'dh';
+        h2.textContent = '⠿';
+        h2.title = 'Kéo hình vào object khác';
+        h2.onpointerdown = e => {
+          e.stopPropagation();
+          lyDragStart(e, 'item', o, true);
+        };
         if (o.t != 'img' && o.t != 'text') {
           sw.style.borderColor = o.c;
           sw.style.background = o.f || 'transparent';
         } else sw.style.borderColor = 'var(--mut)';
-        nm.textContent = (o.nm ? o.nm + ' · ' : '') + TYPE[o.t] + ' ' + (its.length - k);
+        nm.textContent = (o.nm ? o.nm + ' · ' : '') + TYPE[o.t] + ' ' + (k + 1);
         nm.title = nm.textContent + (o.nm ? '' : ' — đặt tên trong bảng Thuộc tính');
-        d2.append(sw, nm);
+        d2.append(h2, sw, nm);
         d2.onclick = () => {
           if (act) return;
           setTool('select');
@@ -2576,6 +3238,9 @@ function renderLayers() {
           mq = null;
           draw();
           showColor();
+        };
+        d2.onpointerdown = e => {
+          if (e.pointerType != 'touch' && !e.target.closest('.dh')) lyDragStart(e, 'item', o, false);
         };
         d2.onmouseenter = () => {
           lHover = o;
@@ -2591,12 +3256,14 @@ function renderLayers() {
         const e2 = document.createElement('div');
         e2.className = 'ob';
         e2.style.opacity = 0.55;
+        e2.style.marginLeft = d * 12 + 'px';
         e2.textContent = '(trống)';
         grp.append(e2);
       }
     }
     L.append(grp);
-  });
+    if (!open && lyKids(l.id).length) skip = d; // đang thu gọn: ẩn cả nhánh con
+  }
 }
 // Đổi tên layer tại chỗ: Enter/blur lưu, Esc huỷ
 function renameLayer(n, l) {
@@ -2604,6 +3271,7 @@ function renameLayer(n, l) {
   i.className = 'rn';
   i.value = l.name;
   n.replaceWith(i);
+  if (i.parentElement) i.parentElement.draggable = false; // để chọn chữ trong ô nhập
   i.focus();
   i.select();
   let done = false;
@@ -2630,7 +3298,33 @@ $('ladd').onclick = () => {
   if (act) return;
   const b = snap(),
     id = Math.max(...S.layers.map(l => l.id)) + 1;
-  S.layers.push({id, name: 'Layer ' + id, vis: true});
+  S.layers.push({id, name: 'Object ' + id, vis: true, o: lyViewCenter()});
+  S.cur = id;
+  sel = null;
+  commit(b);
+  showColor();
+};
+// Ô số Transform (vị trí / xoay / tỉ lệ cục bộ) của object đang chọn
+for (const i of $('ltf').querySelectorAll('input[data-f]')) {
+  i.onchange = () => tfEdit(i.dataset.f, parseFloat(i.value));
+  i.onkeydown = e => e.stopPropagation();
+}
+$('tfreset').onclick = () => {
+  const l = lyById(S.cur);
+  if (!l || lyLock(l) || act) return;
+  const b = snap(),
+    cap = lyCapture(l);
+  lyApply(cap, {c: cap.o0, d: -cap.r0, k: 1 / cap.k0, t: [0, 0]});
+  commit(b);
+};
+// Thêm object CON vào object đang chọn (vẽ sau hình của cha và đè lên các con trước)
+$('lchild').onclick = () => {
+  if (act) return;
+  const b = snap(),
+    id = Math.max(...S.layers.map(l => l.id)) + 1,
+    par = S.cur;
+  S.layers.push({id, name: 'Object ' + id, vis: true, p: par, o: [...lyOrigin(lyById(par))]});
+  layerOpen.add(par);
   S.cur = id;
   sel = null;
   commit(b);
@@ -2660,6 +3354,7 @@ function commit(b) {
 // Đổi công cụ; công cụ node chuyển hình đang chọn sang path
 function setTool(t) {
   tool = t;
+  objGz = false;
   if (t != 'bone') {
     bj = -1;
     boneOff = false;
@@ -2680,7 +3375,7 @@ function setTool(t) {
   draw();
 }
 // Sinh các nút công cụ; nhóm chọn / sửa nằm ở thanh chỉnh sửa riêng
-const EDIT_TOOLS = ['select', 'node', 'box', 'hand', 'erase'];
+const EDIT_TOOLS = ['select', 'node', 'box', 'hand', 'erase', 'objxf'];
 for (const [t, l, k] of T) {
   const b = document.createElement('button');
   const [ic, nm] = l.split('|');
@@ -4565,7 +5260,7 @@ let propObj = null,
 let propMulti = '';
 function renderMultiProps(el) {
   const L = multi.filter(o => S.items.includes(o)),
-    key = L.map(o => o.id).join(',') + '|' + S.layers.length;
+    key = L.map(o => o.id).join(',') + '|' + S.layers.map(l => l.id + l.name + (l.p || 0) + (l.lock ? 1 : 0)).join();
   if (key == propMulti) {
     el.querySelectorAll('[data-p]').forEach(i => {
       if (i === document.activeElement) return;
@@ -4604,7 +5299,7 @@ function renderMultiProps(el) {
         l.append(out);
         i._sync = () => ((i.value = get(T[0])), (out.textContent = i.value + '%'));
       }
-      if (type == 'select') for (const y of [...S.layers].reverse()) i.add(new Option(y.name + (y.lock ? ' 🔒' : ''), y.id));
+      if (type == 'select') lyOptions(i);
       const gv = () => (type == 'checkbox' ? T.every(o => get(o)) : get(T[0]));
       i._get = gv;
       if (type == 'checkbox') i.checked = gv();
@@ -4647,7 +5342,7 @@ function renderMultiProps(el) {
     () => 1,
     o => o.l,
     (o, v) => {
-      if (locked(+v) || !S.layers.find(y => y.id == v).vis) return toast('Layer đó đang khoá hoặc đang ẩn');
+      if (locked(+v) || !lyVis(lyById(v))) return toast('Layer đó đang khoá hoặc đang ẩn');
       o.l = S.cur = +v;
     },
     true,
@@ -4716,8 +5411,7 @@ function renderProps() {
           out.textContent = i.value + '%';
         };
       }
-      if (type == 'select')
-        for (const y of [...S.layers].reverse()) i.add(new Option(y.name + (y.lock ? ' 🔒' : ''), y.id));
+      if (type == 'select') lyOptions(i);
       i._get = get;
       if (type == 'checkbox') i.checked = get();
       else i.value = get();
@@ -4974,7 +5668,7 @@ function renderProps() {
       'select',
       () => o.l,
       v => {
-        if (locked(+v) || !S.layers.find(y => y.id == v).vis) {
+        if (locked(+v) || !lyVis(lyById(v))) {
           toast('Layer đó đang khoá hoặc đang ẩn');
           return;
         }
@@ -5432,7 +6126,7 @@ const wigTick = () => {
     // duyệt thẳng, không tạo mảng trung gian mỗi khung hình
     const act = [];
     for (const l of S.layers)
-      if (l.vis) for (const o of S.items) if (o.l == l.id && o.wg && (o.wa || o.wj)) act.push(o);
+      if (lyVis(l)) for (const o of S.items) if (o.l == l.id && o.wg && (o.wa || o.wj)) act.push(o);
     if (act.length) {
       // fps thấp nhất trong các hình nhiễu; wa thuần thì mượt mỗi khung rAF
       const smooth = act.some(o => o.wa && !o.wj),
@@ -5600,6 +6294,7 @@ function draw() {
 }
 // Vẽ lại toàn bộ: nền, lưới, hình, khung chọn; đồng bộ luôn các bảng UI
 function drawNow() {
+  if (!S.tl || typeof S.tl != 'object' || !S.tl.tr) norm();
   const d = devicePixelRatio;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, cv.width, cv.height);
@@ -5620,6 +6315,7 @@ function drawNow() {
   renderOpts();
   renderProps();
   drawBox();
+  drawObjGizmo();
   drawBool();
   drawNodes();
   drawBones();
@@ -5678,7 +6374,8 @@ let lastL = '';
 function renderLayersSoon() {
   // khoá gồm cả danh sách object (id/nm) và lựa chọn hiện tại để bảng layer làm mới kịp
   // dựng khoá bằng nối chuỗi (nhẹ hơn nhiều so với JSON.stringify cả mảng lồng nhau mỗi lần vẽ)
-  let k = JSON.stringify(S.layers) + '|' + S.cur + '|' + (sel?.id || 0) + '|' + [...layerOpen].join(',') + '|';
+  lySeed();
+  let k = S.layers.map(l => [l.id, l.name, l.vis ? 1 : 0, l.lock ? 1 : 0, l.p || 0].join('~')).join(';') + '|' + S.cur + '|' + (sel?.id || 0) + '|' + [...layerOpen].join(',') + '|';
   for (const o of S.items) k += o.id + '~' + (o.nm || '') + '~' + o.l + ';';
   k += '|' + multi.map(o => o.id).join(',');
   if (k != lastL) {
@@ -5686,6 +6383,7 @@ function renderLayersSoon() {
     propObj = undefined;
     renderLayers();
   }
+  tfSync();
 }
 // Hình trên cùng tại điểm (mặc định chỉ xét hình sửa được)
 function hit(wx, wy, A = editable()) {
@@ -7507,7 +8205,7 @@ cv.addEventListener('pointermove', e => {
 // ===== Thao tác chuột / bút trên canvas =====
 // Bật hiển thị layer hiện tại trước khi thêm hình
 function show() {
-  S.layers.find(l => l.id == S.cur).vis = true;
+  for (const q of lyUp(lyById(S.cur))) q.vis = true; // bật cả các object cha
 }
 // Bắt đầu thao tác: tuỳ công cụ mà tạo hình hoặc đặt act
 cv.onpointerdown = e => {
@@ -7536,6 +8234,23 @@ cv.onpointerdown = e => {
   }
   cv.setPointerCapture(e.pointerId);
   if (tool == 'hand') return;
+  if (tool == 'objxf') {
+    // Biến đổi object: bấm gizmo để kéo; bấm vào hình thì chọn object chứa hình đó
+    const l = lyById(S.cur),
+      h = l && gizHit(x, y);
+    if (!h) {
+      const o = hit(x, y, shown());
+      if (o) {
+        S.cur = o.l;
+        draw();
+        showColor();
+      }
+      return;
+    }
+    if (lyLock(l)) return toast('Object này đang khoá. Mở 🔒 để biến đổi.');
+    objXfDown(l, h, x, y);
+    return;
+  }
   if (tool == 'erase') {
     // bắt đầu vệt tẩy: cắt dần từng đoạn ngay khi kéo
     const pick = multi.length ? multi : sel ? [sel] : null;
@@ -7568,6 +8283,16 @@ cv.onpointerdown = e => {
     draw();
     showColor();
     return;
+  }
+  if (tool == 'select' && objGz && !sel) {
+    const l = lyById(S.cur),
+      h = l && gizHit(x, y);
+    if (h) {
+      if (lyLock(l)) return toast('Object này đang khoá. Mở 🔒 để biến đổi.');
+      objXfDown(l, h, x, y);
+      return;
+    }
+    objGz = false; // bấm ra ngoài gizmo: về chọn hình bình thường
   }
   if (tool == 'select') {
     if (meshObj && sel === meshObj && sel.tx?.mg) {
@@ -7653,6 +8378,11 @@ cv.onpointerdown = e => {
 cv.onpointermove = e => {
   if (!act) return;
   let [x, y] = pt(e);
+  if (act.m == 'oxf') {
+    objXfMove(x, y, e.shiftKey);
+    draw();
+    return;
+  }
   if (act.m == 'mesh') {
     const [lx, ly] = local(sel, x, y);
     sel.tx.mg.q[act.k] = [(lx - act.b.x) / act.b.w, (ly - act.b.y) / act.b.h];
@@ -7695,6 +8425,8 @@ cv.onpointermove = e => {
       .filter(o => !L.includes(o))
       .map(o => ({o, p: structuredClone(o.p)}));
     act.rig.forEach(({o, p}) => (o.p = p.map(q => [q[0] + x - act.x, q[1] + y - act.y])));
+    act.kid ??= kidCap(L); // object con đi theo object cha
+    lyApply(act.kid, {c: [0, 0], d: 0, k: 1, t: [x - act.x, y - act.y]});
   }
   if (act.m == 'box') {
     mq.w = x - mq.x;
@@ -7710,6 +8442,8 @@ cv.onpointermove = e => {
     let r = act.r + Math.atan2(y - b.y - b.h / 2, x - b.x - b.w / 2) - act.a;
     if (e.shiftKey) r = (Math.round(r / (Math.PI / 12)) * Math.PI) / 12;
     sel.r = r;
+    act.kid ??= kidCap([sel]);
+    lyApply(act.kid, {c: [b.x + b.w / 2, b.y + b.h / 2], d: r - act.r, k: 1, t: [0, 0]});
   } else if (act.m == 'draw') {
     const o = act.o;
     if (o.t == 'pen') {
@@ -8582,7 +9316,7 @@ async function renderGif(items, q0) {
       if (TLX) {
         S.tl.cur = i;
         tlLoad();
-        items = S.items.filter(o => (!LS.size || LS.has(o.l)) && S.layers.find(l => l.id == o.l)?.vis);
+        items = shown().filter(o => !LS.size || LS.has(o.l));
       }
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.fillStyle = S.bgT ? '#ffffff' : S.bg; // GIF không có alpha nên nền phải đặc
@@ -8692,7 +9426,7 @@ async function doExport(copy) {
       bgWas = $('alpha').checked;
     $('alpha').checked = true;
     try {
-      for (const [i, l] of S.layers.entries()) {
+      for (const [i, {l}] of lyOrder().entries()) {
         const it = all.filter(o => o.l == l.id);
         if (!it.length) continue;
         F.push([
@@ -9026,6 +9760,7 @@ const PN = [
     ['edit', 'Chỉnh sửa (chọn, khoanh, kéo, xoá…)', ['edit']],
     ['side', 'Công cụ vẽ', ['side']],
     ['layers', 'Layer', ['layers']],
+    ['insp', 'Inspector (Transform object)', ['insp']],
     ['pal', 'Bảng màu', ['pal']],
     ['props', 'Thuộc tính', ['props']],
     ['opts', 'Tuỳ chọn công cụ', ['opts']],
@@ -9036,11 +9771,12 @@ const PN = [
     ['timeline', 'Timeline', ['tlp']],
   ],
   MOVABLE = [...PN, ['zoom', 'Zoom', ['zoom']]],
-  IN_RIGHT = ['layers', 'props', 'boolp'],
+  IN_RIGHT = ['layers', 'insp', 'props', 'boolp'],
   UIS = lsGet('ve-offline-ui', {pos: {}, hid: []});
 UIS.pos ||= {};
 UIS.hid ||= [];
 UIS.fold ||= [];
+UIS.size ||= {};
 const saveUI = () => lsSet('ve-offline-ui', UIS),
   elsOf = key => MOVABLE.find(m => m[0] == key)[2].map($);
 // Giới hạn vị trí để bảng (rộng w px) không chạy ra ngoài mép phải / trái; bảng chưa đo được thì chừa tối thiểu 70px
@@ -9051,7 +9787,21 @@ function clampPos(p, w) {
 function resetPos(key) {
   for (const el of elsOf(key)) {
     el.classList.remove('fl');
-    for (const k of ['left', 'top', 'width', 'maxHeight', 'overflowY']) el.style[k] = '';
+    for (const k of ['left', 'top', 'width', 'height', 'maxHeight', 'overflowY']) el.style[k] = '';
+    el.classList.remove('sized');
+  }
+  applySize(key);
+}
+// Kéo giãn bảng: lưu [rộng, cao] theo từng bảng
+function applySize(key) {
+  const z = UIS.size[key];
+  if (!z) return;
+  for (const el of elsOf(key)) {
+    el.classList.add('sized');
+    el.style.width = z[0] + 'px';
+    el.style.height = z[1] + 'px';
+    el.style.maxHeight = 'none';
+    el.style.overflow = 'auto';
   }
 }
 function applyPos(key) {
@@ -9065,11 +9815,12 @@ function applyPos(key) {
     el.style.left = x + 'px';
     el.style.top = y + 'px';
     gripSync(); // thanh kéo bám theo ngay khi đang kéo bảng
-    if (['side', 'layers', 'props', 'boolp'].includes(el.id)) {
+    if (['side', 'layers', 'insp', 'props', 'boolp'].includes(el.id)) {
       el.style.maxHeight = Math.max(80, innerHeight - y - 12) + 'px';
       el.style.overflowY = 'auto';
     }
   }
+  applySize(key);
 }
 function applyHid() {
   for (const [key, , ids] of PN)
@@ -9099,7 +9850,7 @@ if (!UIS.known.includes('anim')) {
 // Các hình đang chạy hoạt hình (wiggly có nhiễu hoặc chạy pha) trên layer hiện
 function animActive() {
   const a = [];
-  for (const l of S.layers) if (l.vis) for (const o of S.items) if (o.l == l.id && o.wg && (o.wa || o.wj)) a.push(o);
+  for (const l of S.layers) if (lyVis(l)) for (const o of S.items) if (o.l == l.id && o.wg && (o.wa || o.wj)) a.push(o);
   return a;
 }
 // fps hiệu lực: ghi đè chung, hoặc fps thấp nhất trong các hình nhiễu (mặc định 12)
@@ -9210,7 +9961,7 @@ const tlClone = x => JSON.parse(JSON.stringify(x)),
   TLK = tr => Object.keys(tr.kf).map(Number).sort((a, b) => a - b),
   tlKeyAt = (tr, f) => TLK(tr).filter(n => n <= f).pop() ?? 0,
   tlNext = (tr, k) => TLK(tr).find(n => n > k),
-  tlHas = () => Object.keys(S.tl.tr).length > 0;
+  tlHas = () => !!S.tl && Object.keys(S.tl.tr || {}).length > 0;
 // ease kiểu Flash: dương = chậm dần về cuối, âm = nhanh dần
 function tlEase(t, e) {
   e /= 100;
@@ -9273,6 +10024,7 @@ function tlStore() {
   }
 }
 function tlGo(f) {
+  if (!S.tl || !S.tl.tr) norm();
   const T = S.tl,
     id = sel?.id;
   tlStore();
@@ -9334,8 +10086,8 @@ function tlPlay(on) {
 // hình của mọi layer đang hiện ở khung f (dùng cho onion skin)
 function tlItemsAt(f) {
   const out = [];
-  for (const l of S.layers)
-    if (l.vis) {
+  for (const {l} of lyOrder())
+    if (lyVis(l)) {
       const tr = S.tl.tr[l.id];
       out.push(...(tr ? tlResolve(tr, f).map(o => ((o.l = l.id), o)) : S.items.filter(o => o.l == l.id)));
     }
@@ -9344,7 +10096,7 @@ function tlItemsAt(f) {
 // onion skin: khung trước (đỏ) / sau (xanh) mờ dần
 function tlOnionDraw() {
   const T = S.tl;
-  if (!T.onion || tlRun || !tlHas()) return;
+  if (!T || !T.onion || tlRun || !tlHas()) return;
   tlOc ||= document.createElement('canvas');
   if (tlOc.width != cv.width || tlOc.height != cv.height) (tlOc.width = cv.width), (tlOc.height = cv.height);
   const c = tlOc.getContext('2d'),
@@ -9371,6 +10123,7 @@ function tlTrack(lid) {
   return (T.tr[lid] ||= {kf: {0: {it: tlClone(S.items.filter(o => o.l == lid)), tw: 0, ez: 0}}});
 }
 function tlOp(op) {
+  if (!S.tl || !S.tl.tr) norm();
   if (act) return;
   tlStop();
   const T = S.tl,
@@ -9419,10 +10172,11 @@ const TLW = 14,
   TLIC = {first: svgi('<path d="M5 5v14M9 5v14M19 6l-8 6 8 6z"/>'), prev: ICO.stepb, next: ICO.stepf, last: svgi('<path d="M19 5v14M15 5v14M5 6l8 6-8 6z"/>')};
 // vẽ lại lưới timeline khi cấu trúc đổi (khoá chuỗi nhỏ, không đụng đến nội dung hình)
 function tlRender() {
+  if (!S.tl || !S.tl.tr) norm();
   const P = $('tlp');
   if (!P || P.classList.contains('hid')) return;
   const T = S.tl,
-    key = [T.fps, T.len, T.cur, T.loop, T.onion, T.on, S.cur, tlRun, S.layers.map(l => l.id + l.name + l.vis).join(), Object.keys(T.tr).map(id => id + ':' + TLK(T.tr[id]).map(k => k + (T.tr[id].kf[k].tw ? 't' : '') + (T.tr[id].kf[k].it.length ? '' : 'b')).join('.')).join(';')].join('|');
+    key = [T.fps, T.len, T.cur, T.loop, T.onion, T.on, S.cur, tlRun, S.layers.map(l => l.id + l.name + l.vis + (l.p || 0)).join(), Object.keys(T.tr).map(id => id + ':' + TLK(T.tr[id]).map(k => k + (T.tr[id].kf[k].tw ? 't' : '') + (T.tr[id].kf[k].it.length ? '' : 'b')).join('.')).join(';')].join('|');
   if (key == tlKey) return;
   tlKey = key;
   $('tlPlay').innerHTML = tlRun ? ICO.pause : ICO.play;
@@ -9451,7 +10205,7 @@ function tlRender() {
   rc.dataset.rul = 1;
   rul.append(rc);
   R.append(rul);
-  for (const l of [...S.layers].reverse()) {
+  for (const {l, d: dd} of lyOrder()) {
     const row = document.createElement('div'),
       nm = document.createElement('div'),
       cells = document.createElement('div'),
@@ -9460,7 +10214,7 @@ function tlRender() {
     nm.className = 'tlname' + (l.id == S.cur ? ' cur' : '');
     nm.dataset.l = l.id;
     nm.innerHTML = '<i data-eye="' + l.id + '">' + (l.vis ? ICO.eye : ICO.eyeoff) + '</i>';
-    nm.append(document.createTextNode(l.name));
+    nm.append(document.createTextNode('\u2003'.repeat(dd) + l.name));
     cells.className = 'tlcells five';
     cells.style.width = W + 'px';
     cells.dataset.l = l.id;
@@ -9582,7 +10336,8 @@ addEventListener('keydown', e => {
   if (k == 'enter') return (e.preventDefault(), tlPlay());
   if (k == ',' || k == '.') return (e.preventDefault(), tlStop(), tlGo(S.tl.cur + (k == ',' ? -1 : 1)));
 });
-const GRIPS = [];
+const GRIPS = [],
+  RSZ = [];
 for (const [key, , ids] of MOVABLE)
   for (const id of ids) {
     const el = $(id),
@@ -9648,6 +10403,58 @@ for (const [key, , ids] of MOVABLE)
       saveUI();
     };
   }
+// Tay nắm kéo giãn ở góc dưới phải của từng bảng (bấm đúp: về cỡ mặc định)
+for (const [key, , ids] of MOVABLE) {
+  if (['top', 'coord', 'bars', 'zoom'].includes(key)) continue;
+  for (const id of ids) {
+    const el = $(id),
+      h = document.createElement('div');
+    h.className = 'prsz';
+    h.title = 'Kéo để đổi cỡ bảng · bấm đúp: về cỡ cũ';
+    document.body.append(h);
+    RSZ.push({el, h, x: NaN, y: NaN, v: ''});
+    h.onpointerdown = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      h.setPointerCapture(e.pointerId);
+      let r = el.getBoundingClientRect();
+      if (!UIS.pos[key]) {
+        UIS.pos[key] = [r.left, r.top, r.width];
+        applyPos(key);
+        r = el.getBoundingClientRect();
+      }
+      const sx = e.clientX,
+        sy = e.clientY,
+        w0 = r.width,
+        h0 = r.height;
+      h.onpointermove = m => {
+        const mw = innerWidth - r.left,
+          mh = innerHeight - r.top;
+        UIS.size[key] = [Math.round(Math.min(mw, Math.max(120, w0 + m.clientX - sx))), Math.round(Math.min(mh, Math.max(60, h0 + m.clientY - sy)))];
+        if (IN_RIGHT.includes(id)) UIS.pos[key][2] = UIS.size[key][0];
+        applySize(key);
+        gripSync();
+      };
+      h.onpointerup = h.onpointercancel = () => {
+        h.onpointermove = h.onpointerup = h.onpointercancel = null;
+        saveUI();
+        draw();
+      };
+    };
+    h.ondblclick = () => {
+      delete UIS.size[key];
+      for (const e of elsOf(key)) {
+        e.classList.remove('sized');
+        for (const k of ['width', 'height', 'maxHeight', 'overflow']) e.style[k] = '';
+      }
+      if (UIS.pos[key]) {
+        UIS.pos[key][2] = 0;
+        applyPos(key);
+      }
+      saveUI();
+    };
+  }
+}
 // Thanh kéo bám theo vị trí thực của bảng (kể cả khi bảng hiện / ẩn hoặc đổi cỡ)
 let gripLast = 0;
 function gripTick(t) {
@@ -9661,6 +10468,23 @@ function gripTick(t) {
 function gripSync() {
   if (typeof GRIPS == 'undefined' || !GRIPS.fb) return;
   const noui = document.body.classList.contains('noui');
+  for (const R of RSZ) {
+    const vis = !noui && !R.el.classList.contains('fold') && R.el.getClientRects().length > 0;
+    if (!vis) {
+      if (R.v != 'n') (R.h.style.display = 'none'), (R.v = 'n');
+      continue;
+    }
+    const r = R.el.getBoundingClientRect(),
+      x = Math.round(Math.min(r.right, innerWidth) - 14),
+      y = Math.round(Math.min(r.bottom, innerHeight) - 14);
+    if (R.v != 'y') (R.h.style.display = 'block'), (R.v = 'y');
+    if (x != R.x || y != R.y) {
+      R.h.style.left = x + 'px';
+      R.h.style.top = y + 'px';
+      R.x = x;
+      R.y = y;
+    }
+  }
   for (const G of GRIPS) {
     const vis = !noui && G.el.getClientRects().length > 0;
     if (!vis) {
@@ -9796,6 +10620,7 @@ const KEYS = [
   ['Chỉnh offset khớp', 'Chọn khớp, bật ✥ rồi kéo hoặc dùng phím mũi tên (Shift: 10px)'],
   ['Nối xương', 'Kéo gốc thả vào khớp của hình khác; kéo ra để tháo (trừ khi bật "Khoá nối"). Công cụ Chọn dời cả rig'],
   ['Ghim khớp (IK)', 'Chọn khớp rồi bấm 📌: khớp đứng yên, kéo khớp khác thì cả rig (nhiều nhánh) tự gập theo; giới hạn góc IK được áp'],
+  ['Biến đổi object', 'Công cụ W: kéo tâm hoặc mũi tên = dời, vòng xanh = xoay (Shift: 15°), ô vuông vàng = đổi cỡ. Cả nhánh object con đi theo. Kéo ⠿ trong bảng Object để đổi cha / chuyển hình'],
   ['Shift + Bút', 'Bắt điểm lưới hoặc điểm đầu nét'],
   ['Nhấp đúp chữ', 'Sửa chữ (công cụ Chọn)'],
   ['Delete', 'Xoá hình đã chọn'],
