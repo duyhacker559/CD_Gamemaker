@@ -297,6 +297,231 @@ kbd {
   color: var(--ac);
 }
 
+/* ===== Timeline kiểu Flash ===== */
+#tlp {
+  left: 108px;
+  bottom: 44px;
+  width: min(860px, calc(100vw - 460px));
+  min-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  font-size: 12px;
+}
+#tlp.hid {
+  display: none;
+}
+#tlp .tbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#tlp .tbar button {
+  border: 1px solid var(--ln);
+  background: none;
+  color: var(--fg);
+  border-radius: 7px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+#tlp .tbar button:hover {
+  background: var(--hv);
+}
+#tlp .tbar button.pri {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: #fff;
+}
+#tlp .tbar button.on {
+  background: #3b7ddd;
+  border-color: #3b7ddd;
+  color: #fff;
+}
+#tlp svg.ic {
+  width: 15px;
+  height: 15px;
+}
+#tlp output {
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+#tlp #tlPos {
+  min-width: 128px;
+  margin: 0 4px;
+}
+#tlp label.c {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#tlp label.k {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#tlp input[type='number'] {
+  width: 52px;
+  height: 26px;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--fld);
+  color: var(--fg);
+  padding: 0 5px;
+}
+#tlp #tlEz {
+  width: 90px;
+}
+#tlgrid {
+  --W: 14px;
+  position: relative;
+  overflow: auto;
+  max-height: 190px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--fld);
+}
+#tlrows {
+  position: relative;
+  min-width: 100%;
+}
+.tlrow {
+  display: flex;
+  height: 24px;
+  border-bottom: 1px solid var(--ln);
+}
+.tlrow.rul {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--fld);
+  height: 20px;
+}
+.tlname {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 120px;
+  width: 120px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  background: var(--fld);
+  border-right: 1px solid var(--ln);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.tlname.cur {
+  font-weight: 700;
+  background: var(--hv);
+}
+.tlname i {
+  font-style: normal;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.tlcells {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--W) - 1px), var(--ln) calc(var(--W) - 1px), var(--ln) var(--W));
+}
+.tlcells.five {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--W) * 5 - 1px), rgba(128, 128, 128, 0.35) calc(var(--W) * 5 - 1px), rgba(128, 128, 128, 0.35) calc(var(--W) * 5)),
+    repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--W) - 1px), var(--ln) calc(var(--W) - 1px), var(--ln) var(--W));
+}
+.tlcells .sp {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  background: rgba(128, 128, 128, 0.22);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.tlcells .sp.tw {
+  background: rgba(70, 130, 230, 0.35);
+}
+.tlcells .sp.tw::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  border-top: 2px solid #3b7ddd;
+}
+.tlcells .sp.tw::before {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  margin-top: -4px;
+  border: 4px solid transparent;
+  border-left: 6px solid #3b7ddd;
+  border-right: 0;
+}
+.tlcells .sp.end {
+  box-shadow: inset -3px 0 0 rgba(128, 128, 128, 0.55);
+}
+.tlcells .kd {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 3px;
+  border-radius: 50%;
+  background: var(--fg);
+  pointer-events: none;
+}
+.tlcells .kd.bk {
+  background: var(--fld);
+  border: 1.5px solid var(--fg);
+  box-sizing: border-box;
+}
+.tlcells .kd.virt {
+  opacity: 0.35;
+}
+.tlcells .sel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(230, 70, 70, 0.28);
+  pointer-events: none;
+}
+.tlrul {
+  position: relative;
+  flex: none;
+  cursor: ew-resize;
+}
+.tlrul span {
+  position: absolute;
+  top: 3px;
+  font-size: 10px;
+  color: var(--mut);
+  transform: translateX(2px);
+  pointer-events: none;
+}
+#tlhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: calc(120px + var(--W) / 2 - 1px);
+  background: #e64646;
+  z-index: 1;
+  pointer-events: none;
+}
+
 /* ===== Panel hoạt hình ===== */
 #animp {
   left: 108px;
@@ -1434,6 +1659,7 @@ html[lang='en'] .swg:empty::after {
 <div id="szL" style="display:none"><div class="szrow"><label>Rộng (px)<input type="number" id="szW" min="1" max="8192" step="1"></label><label>Cao (px)<input type="number" id="szH" min="1" max="8192" step="1"></label></div>
 <label class="row"><input type="checkbox" id="szR" checked> Giữ tỉ lệ bản vẽ</label></div>
 <label id="gfL1" style="display:none">Số khung GIF<input type="number" id="gfr" min="2" max="48" value="12"></label>
+<label id="gtlL" class="row" style="display:none"><input type="checkbox" id="gtl"> Xuất theo timeline (mọi khung)</label>
 <label id="gfL2" style="display:none">Thời lượng (ms)<input type="number" id="gms" min="200" max="8000" value="1000"></label>
 <label id="qL" style="display:none">Chất lượng (%)<input type="number" id="qual" min="10" max="100" value="92"></label>
 <label id="padL">Lề quanh hình (px)<input type="number" id="pad" min="0" max="2000" step="1" value="0"></label>
@@ -1471,6 +1697,14 @@ html[lang='en'] .swg:empty::after {
 <div class="panel" id="zoom"><button id="zo" title="Thu nhỏ">−</button><button id="zr" title="Về 100%">100%</button><button id="zi" title="Phóng to">+</button><button id="vexp" title="Xem vùng xuất: khung ảnh sẽ xuất ra đúng vị trí trên canvas"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3"/><circle cx="10" cy="10" r="2.2"/></svg></button><button id="pnlbtn" title="Hiện / ẩn thanh công cụ"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="14" height="6" rx="1.5"/></svg></button><button id="uitog"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2.5"/><path d="M7 3v14M7 13h11"/></svg></button></div>
 <!-- Toạ độ con trỏ -->
 <div class="panel" id="coord">0, 0</div>
+<div class="panel hid" id="tlp">
+<div class="tbar"><button id="tlFirst" title="Về khung đầu"></button><button id="tlPrev" title="Khung trước ( , )"></button><button id="tlPlay" class="pri" title="Phát / Dừng (Enter)"></button><button id="tlNext" title="Khung sau ( . )"></button><button id="tlLast" title="Tới khung cuối"></button>
+<output id="tlPos"></output>
+<label class="c">FPS<input type="number" id="tlFps" min="1" max="60"></label><label class="c">Số khung<input type="number" id="tlLen" min="1" max="300"></label>
+<label class="k"><input type="checkbox" id="tlLoop"> Lặp</label><label class="k"><input type="checkbox" id="tlOn"> Onion skin</label><input type="number" id="tlOnN" min="1" max="5" title="Số khung onion mỗi bên"></div>
+<div class="tbar"><button id="tlKf" title="Chèn keyframe (F6)">Keyframe</button><button id="tlBk" title="Chèn keyframe trống (F7)">Keyframe trống</button><button id="tlIns" title="Chèn khung (F5)">+ Khung</button><button id="tlRem" title="Xoá khung (Shift+F5)">− Khung</button><button id="tlClr" title="Xoá keyframe (Shift+F6)">Xoá keyframe</button><button id="tlTw" title="Bật / tắt tween giữa keyframe này và keyframe sau">Tween</button><label class="c">Ease<input type="range" id="tlEz" min="-100" max="100" step="5"><output id="tlEzO">0</output></label></div>
+<div id="tlgrid"><div id="tlrows"></div></div>
+</div>
 <div class="panel hid" id="animp">
 <b class="at">Hoạt hình</b>
 <div class="ar"><button id="anPrev" title="Lùi 1 khung"></button><button id="anPlay" class="pri" title="Phát / Tạm dừng"></button><button id="anNext" title="Tiến 1 khung"></button><input type="range" id="anScrub" min="0" max="11" step="1" value="0"><output id="anFrame"></output></div>
@@ -1522,7 +1756,7 @@ html[lang='en'] .swg:empty::after {
 <label>Ô lưới X <input type="number" id="grX" min="1" step="1"> Y <input type="number" id="grY" min="1" step="1"></label>
 <small>Khi vẽ bằng Bút, giữ Shift để bắt vào điểm lưới hoặc điểm đầu nét gần nhất (vòng đỏ).</small></div>
 <!-- Popup menu chính -->
-<div class="panel pop" id="menu"><button id="clear">Làm lại từ đầu</button><button id="psave">Lưu file .cddraw (Ctrl+S)</button><button id="popen">Mở file .cddraw (Ctrl+O)</button><input type="file" id="pfile" accept=".cddraw" hidden><button id="png">Xuất ảnh…</button><button id="vexm">Xem vùng xuất</button><button id="pnm">Hiện / ẩn thanh công cụ…</button><button id="keys">Phím tắt</button><button id="animm">Hoạt hình</button><button id="langm"></button></div>
+<div class="panel pop" id="menu"><button id="clear">Làm lại từ đầu</button><button id="psave">Lưu file .cddraw (Ctrl+S)</button><button id="popen">Mở file .cddraw (Ctrl+O)</button><input type="file" id="pfile" accept=".cddraw" hidden><button id="png">Xuất ảnh…</button><button id="vexm">Xem vùng xuất</button><button id="pnm">Hiện / ẩn thanh công cụ…</button><button id="keys">Phím tắt</button><button id="animm">Hoạt hình</button><button id="tlm">Timeline</button><button id="langm"></button></div>
 <!-- Popup hiện / ẩn các thanh công cụ -->
 <div class="panel pop" id="pnl"><b>Thanh công cụ</b><div id="pnlist"></div><div class="btns"><button id="pnall">Hiện tất cả</button><button id="pnreset">Đặt lại vị trí</button></div><small>Thanh nhỏ phía trên mỗi bảng: kéo ⠿ để di chuyển (bấm đúp: về chỗ cũ), ▾ thu gọn / mở rộng, × ẩn bảng.</small></div>
 <!-- Thư viện nhúng sẵn: Paper.js 0.12.18 (core, MIT), chỉ dùng cho Gộp / Cắt. Không sửa, không cần đọc -->
@@ -1908,6 +2142,30 @@ const EN = {
 "WebP (nhẹ, có trong suốt)": "WebP (small file, supports transparency)",
 "Đã sao chép ảnh vào clipboard": "Image copied to the clipboard",
 "Ngôn ngữ": "Language",
+"Thay đổi áp dụng cho tất cả hình đang chọn": "Changes apply to all selected shapes",
+"Về khung đầu": "Go to first frame",
+"Khung trước ( , )": "Previous frame ( , )",
+"Khung sau ( . )": "Next frame ( . )",
+"Tới khung cuối": "Go to last frame",
+"Phát / Dừng (Enter)": "Play / Stop (Enter)",
+"Số khung": "Frames",
+"Lặp": "Loop",
+"Số khung onion mỗi bên": "Onion frames on each side",
+"Chèn keyframe (F6)": "Insert keyframe (F6)",
+"Chèn keyframe trống (F7)": "Insert blank keyframe (F7)",
+"Chèn khung (F5)": "Insert frame (F5)",
+"Xoá khung (Shift+F5)": "Remove frame (Shift+F5)",
+"Xoá keyframe (Shift+F6)": "Clear keyframe (Shift+F6)",
+"Bật / tắt tween giữa keyframe này và keyframe sau": "Toggle tween between this keyframe and the next",
+"Keyframe": "Keyframe",
+"Keyframe trống": "Blank keyframe",
+"+ Khung": "+ Frame",
+"− Khung": "− Frame",
+"Xoá keyframe": "Clear keyframe",
+"Xuất theo timeline (mọi khung)": "Export timeline (all frames)",
+"Khung này đã là keyframe": "This frame is already a keyframe",
+"Chọn một keyframe (không phải khung 1)": "Select a keyframe (not frame 1)",
+"Cần có keyframe phía sau để tạo tween": "A later keyframe is needed to create a tween",
 "Hoạt hình": "Animation",
 "Lùi 1 khung": "Step back one frame",
 "Tiến 1 khung": "Step forward one frame",
@@ -1968,6 +2226,7 @@ const EN = {
 const PATS = [
   [/^(Đã cắt|Đã sao chép|Đã nhóm) (\d+) hình$/, (m, a, n) => ({'Đã cắt': 'Cut', 'Đã sao chép': 'Copied', 'Đã nhóm': 'Grouped'})[a] + ' ' + n + (n == 1 ? ' shape' : ' shapes')],
   [/^Hiện tại: (.+) px$/, 'Current: $1 px'],
+  [/^Thuộc tính: (\d+) hình$/, 'Properties: $1 shapes'],
   [/^Thuộc tính: (.+)$/, (m, t) => 'Properties: ' + tr(t)],
   [/^(.+) không có điểm vector để sửa$/, (m, t) => tr(t) + ' has no vector points to edit'],
   [/^Tháo Xương (\d+)( \(Tab: xương khác\))?$/, (m, n, t) => 'Detach Bone ' + n + (t ? ' (Tab: other bone)' : '')],
@@ -1989,6 +2248,7 @@ const PATS = [
   [/^Vòng lặp: (\d+) khung · ([\d.]+) giây$/, 'Loop: $1 frames · $2 s'],
   [/^Chạy tự do · (\d+) fps$/, 'Free-running · $1 fps'],
   [/^Khung (\d+)$/, 'Frame $1'],
+  [/^Khung (\d+) \/ (\d+) · ([\d.]+)s$/, 'Frame $1 / $2 · $3s'],
   [/^(.+) (\d+)$/, (m, t, n) => (Object.hasOwn(EN, t) ? EN[t] + ' ' + n : m)], // tên object trong layer: "Vuông 1"
   [/^([▾▸] )(.+)$/, (m, a, t) => a + tr(t)],
   [/^(.+) \(([A-Za-z0-9\[\]\\\/ +,.-]{1,12})\)$/, (m, t, k) => (Object.hasOwn(EN, t) ? EN[t] + ' (' + k + ')' : m)],
@@ -2178,6 +2438,16 @@ function norm() {
     S.items.forEach(o => (o.l = 1));
   }
   if (!S.layers.some(l => l.id == S.cur)) S.cur = S.layers[S.layers.length - 1].id;
+  // timeline kiểu Flash: S.tl = {fps, len, cur, loop, onion, on, tr:{layerId:{kf:{khung:{it:[hình], tw, ez}}}}}
+  if (!S.tl || typeof S.tl != 'object') S.tl = {};
+  const T = S.tl;
+  T.fps = Math.max(1, Math.min(60, Math.round(+T.fps) || 12));
+  T.len = Math.max(1, Math.min(300, Math.round(+T.len) || 24));
+  T.cur = Math.max(0, Math.min(T.len - 1, Math.round(+T.cur) || 0));
+  T.on = Math.max(1, Math.min(5, Math.round(+T.on) || 2));
+  if (T.loop === undefined) T.loop = 1;
+  if (!T.tr || typeof T.tr != 'object') T.tr = {};
+  for (const id of Object.keys(T.tr)) if (!S.layers.some(l => l.id == id) || !T.tr[id]?.kf?.[0]) delete T.tr[id];
   // id duy nhất cho mọi hình: dùng nội bộ (nối xương, clipboard, .cddraw); field lưu trữ giữ ASCII
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2),
     seen = new Set();
@@ -2376,6 +2646,8 @@ const snap = () => JSON.stringify(S),
   };
 // Kết thúc một thay đổi: nếu S khác ảnh chụp b thì đẩy b vào past (tối đa 200), lưu; luôn draw()
 function commit(b) {
+  tlStop();
+  tlStore();
   if (b !== snap()) {
     follow();
     past.push(b);
@@ -4289,9 +4561,106 @@ let propObj = null,
   propOpen = lsGet('ve-offline-props', {}), // nhóm nào đang mở trong bảng Thuộc tính
   propLock = !!lsGet('ve-offline-proplock', false); // khoá tỉ lệ Rộng / Cao
 // Bảng thuộc tính: dựng lại khi sel đổi, nếu không chỉ cập nhật giá trị
+// Chọn nhiều hình: bảng thuộc tính chung, mỗi thay đổi áp cho tất cả hình đang chọn
+let propMulti = '';
+function renderMultiProps(el) {
+  const L = multi.filter(o => S.items.includes(o)),
+    key = L.map(o => o.id).join(',') + '|' + S.layers.length;
+  if (key == propMulti) {
+    el.querySelectorAll('[data-p]').forEach(i => {
+      if (i === document.activeElement) return;
+      if (i._sync) return i._sync();
+      if (i.type == 'checkbox') i.checked = i._get();
+      else i.value = i._get();
+    });
+    return;
+  }
+  propMulti = key;
+  propObj = null;
+  propBefore = null;
+  el.textContent = '';
+  el.style.display = 'grid';
+  const h = document.createElement('b');
+  h.textContent = 'Thuộc tính: ' + L.length + ' hình';
+  el.append(h);
+  const cl = v => Math.min(100, Math.max(0, +v || 0)),
+    isS = o => o.t != 'img' && o.t != 'text',
+    field = (name, type, group, get, set, full) => {
+      const T = L.filter(group);
+      if (!T.length) return;
+      const l = document.createElement('label'),
+        i = document.createElement(type == 'select' ? 'select' : 'input');
+      if (i.tagName == 'INPUT') i.type = type;
+      if (type == 'number') i.step = 'any';
+      if (full) l.className = 'full';
+      l.append(name, i);
+      let out;
+      if (type == 'range') {
+        i.min = 0;
+        i.max = 100;
+        i.step = 1;
+        out = document.createElement('span');
+        l.className = 'full rng';
+        l.append(out);
+        i._sync = () => ((i.value = get(T[0])), (out.textContent = i.value + '%'));
+      }
+      if (type == 'select') for (const y of [...S.layers].reverse()) i.add(new Option(y.name + (y.lock ? ' 🔒' : ''), y.id));
+      const gv = () => (type == 'checkbox' ? T.every(o => get(o)) : get(T[0]));
+      i._get = gv;
+      if (type == 'checkbox') i.checked = gv();
+      else i.value = gv();
+      i._sync?.();
+      i.dataset.p = name;
+      const ev = () => {
+        if (out) out.textContent = i.value + '%';
+        const v = type == 'checkbox' ? i.checked : i.value;
+        if (type == 'number' && (v === '' || !isFinite(v))) return;
+        propBefore ??= snap();
+        T.forEach(o => set(o, type == 'number' ? +v : v));
+        draw();
+      };
+      if (type != 'select') i.oninput = ev;
+      i.onchange = () => {
+        if (type == 'select') ev();
+        if (propBefore) {
+          const b = propBefore;
+          propBefore = null;
+          commit(b);
+        }
+      };
+      el.append(l);
+    };
+  const sh = document.createElement('small');
+  sh.textContent = 'Thay đổi áp dụng cho tất cả hình đang chọn';
+  el.append(sh);
+  field('Trong suốt', 'range', () => 1, o => 100 - (o.a ?? 100), (o, v) => (o.a = 100 - cl(v)), true);
+  field('Trong suốt viền', 'range', isS, o => o.sa || 0, (o, v) => (o.sa = cl(v)), true);
+  field('Trong suốt tô', 'range', closed, o => o.fa || 0, (o, v) => (o.fa = cl(v)), true);
+  field('Màu viền', 'color', o => o.t != 'img', o => o.c, (o, v) => (o.c = v));
+  field('Màu trong', 'color', closed, o => o.f || '#ffffff', (o, v) => (o.f = v));
+  field('Có tô trong', 'checkbox', closed, o => !!o.f, (o, v) => (v ? (o.f ||= C.fill) : delete o.f), true);
+  field('Độ lớn', 'number', isS, o => o.s, (o, v) => (o.s = Math.max(0.1, v)));
+  field('Nét đứt', 'checkbox', isS, o => !!o.d, (o, v) => (v ? (o.d = 1) : (o.d = 0)), true);
+  field(
+    'Layer',
+    'select',
+    () => 1,
+    o => o.l,
+    (o, v) => {
+      if (locked(+v) || !S.layers.find(y => y.id == v).vis) return toast('Layer đó đang khoá hoặc đang ẩn');
+      o.l = S.cur = +v;
+    },
+    true,
+  );
+}
 function renderProps() {
-  const el = $('props'),
-    o = sel;
+  const el = $('props');
+  if (!sel && multi.length > 1) return renderMultiProps(el);
+  if (propMulti) {
+    propMulti = '';
+    propObj = undefined;
+  }
+  const o = sel;
   if (o !== propObj) {
     propObj = o;
     propBefore = null;
@@ -5242,10 +5611,12 @@ function drawNow() {
   paintBg(g, {x: -V.x / V.z, y: -V.y / V.z, w: cv.width / d / V.z, h: cv.height / d / V.z});
   syncBg();
   drawGrid();
-  if (tool == 'select') mq = multi.length ? bounds(multi) : null;
+  if (tool == 'select' && act?.m != 'box') mq = multi.length ? bounds(multi) : null;
+  tlOnionDraw();
   shown().forEach(o => paint(g, o));
   drawExportFrame();
   renderLayersSoon();
+  tlRender();
   renderOpts();
   renderProps();
   drawBox();
@@ -5460,7 +5831,7 @@ function drawBox() {
   $('ungrp').disabled = !L.some(o => o.g);
   renderBool();
   if (!mq) return;
-  if (tool == 'select') {
+  if (tool == 'select' && act?.m != 'box') {
     const u = 1 / V.z,
       m = mq;
     g.save();
@@ -7215,6 +7586,16 @@ cv.onpointerdown = e => {
         return;
       }
     }
+    if (e.shiftKey && !hit(x, y)) {
+      // Shift + kéo trên vùng trống: khoanh thêm vào vùng chọn
+      const keep = multi.length ? multi : sel ? members(sel) : [];
+      sel = null;
+      act = {m: 'box', keep};
+      mq = {x, y, w: 0, h: 0};
+      multi = [...keep];
+      draw();
+      return;
+    }
     if (selectDown(x, y, e.shiftKey, e.altKey)) {
       draw();
       showColor();
@@ -7230,6 +7611,12 @@ cv.onpointerdown = e => {
       sel = hit(x, y);
       if (sel) S.cur = sel.l;
       if (sel) act = {m: 'move', p: structuredClone(sel.p), x, y};
+      else {
+        // kéo trên vùng trống: khoanh chọn nhiều hình (gộp công cụ Khoanh vào Chọn)
+        act = {m: 'box', keep: []};
+        mq = {x, y, w: 0, h: 0};
+        multi = [];
+      }
     }
     draw();
     showColor();
@@ -7404,7 +7791,13 @@ cv.onpointerup = cv.onpointercancel = () => {
     const m = norml(mq);
     if (m.w * V.z < 3 && m.h * V.z < 3) {
       mq = null;
+      multi = [...act.keep];
+    }
+    if (tool == 'select' && multi.length == 1 && !multi[0].g) {
+      sel = multi[0];
+      S.cur = sel.l;
       multi = [];
+      mq = null;
     }
   }
   act = null;
@@ -7414,6 +7807,7 @@ cv.onpointerup = cv.onpointercancel = () => {
 // Lõi hoàn tác/làm lại: lấy trạng thái từ a, đẩy trạng thái hiện tại vào b
 function step(a, b) {
   if (act || !a.length) return;
+  tlStop();
   b.push(snap());
   S = JSON.parse(a.pop());
   norm();
@@ -8164,8 +8558,12 @@ function gifBlob(frames, w, h, delayMs) {
 async function renderGif(items, q0) {
   const q = frameOf(q0),
     z = outSize();
-  const N = Math.max(2, Math.min(48, +$('gfr').value || 12)),
-    ms = Math.max(200, Math.min(8000, +$('gms').value || 1000));
+  const TLX = $('gtl').checked && Object.keys(S.tl.tr).length > 0;
+  if (TLX) (tlStop(), tlStore());
+  const N = TLX ? S.tl.len : Math.max(2, Math.min(48, +$('gfr').value || 12)),
+    ms = TLX ? Math.round((1000 * S.tl.len) / S.tl.fps) : Math.max(200, Math.min(8000, +$('gms').value || 1000)),
+    LS = new Set(items.map(o => o.l)),
+    cur0 = S.tl.cur;
   const k = z ? z[0] / q.w : Math.min(+$('scl').value, 8192 / q.w, 8192 / q.h, 1400 / Math.max(q.w, q.h)); // hệ số: kìm cỡ để GIF nhẹ
   const W = z ? z[0] : Math.max(1, Math.round(q.w * k)),
     H = z ? z[1] : Math.max(1, Math.round(q.h * k)),
@@ -8181,6 +8579,11 @@ async function renderGif(items, q0) {
     for (let i = 0; i < N; i++) {
       wigT = (ms / 1000) * (i / N); // pha sin đúng nhịp dài đúng thời lượng
       wigF = F0 + i; // khung nhiễu wiggly paint nhảy liên tục
+      if (TLX) {
+        S.tl.cur = i;
+        tlLoad();
+        items = S.items.filter(o => (!LS.size || LS.has(o.l)) && S.layers.find(l => l.id == o.l)?.vis);
+      }
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.fillStyle = S.bgT ? '#ffffff' : S.bg; // GIF không có alpha nên nền phải đặc
       c.fillRect(0, 0, W, H);
@@ -8197,6 +8600,10 @@ async function renderGif(items, q0) {
       frames.push(c.getImageData(0, 0, W, H));
     }
   } finally {
+    if (TLX) {
+      S.tl.cur = cur0;
+      tlLoad();
+    }
     wigT = T0;
     wigF = F0;
     wigLoop = 0;
@@ -8392,8 +8799,12 @@ const fmtSync = () => {
     if (!$('szW').value) $('szW').value = 1024;
     szLink();
   }
-  $('gfL1').style.display = f == 'gif' ? '' : 'none';
-  $('gfL2').style.display = f == 'gif' ? '' : 'none';
+  const tlHas = Object.keys(S.tl.tr).length > 0;
+  $('gtlL').style.display = f == 'gif' && tlHas ? '' : 'none';
+  if (f == 'gif' && tlHas && !$('gtl').dataset.t) ((($('gtl').dataset.t = 1), ($('gtl').checked = true)));
+  const gx = f == 'gif' && $('gtl').checked && tlHas;
+  $('gfL1').style.display = f == 'gif' && !gx ? '' : 'none';
+  $('gfL2').style.display = f == 'gif' && !gx ? '' : 'none';
   $('alpL').style.display = f == 'gif' || f == 'jpg' ? 'none' : ''; // GIF và JPG luôn nền đặc
   $('qL').style.display = f == 'jpg' || f == 'webp' ? '' : 'none';
   $('padL').style.display = $('scope').value == 'box' ? 'none' : ''; // vùng khoanh giữ đúng khung
@@ -8414,7 +8825,7 @@ function gifSuggest() {
   toast('Đã đặt số khung và thời lượng GIF khớp vòng lặp wiggly');
 }
 $('fmt').onchange = () => (fmtSync(), $('fmt').value == 'gif' && gifSuggest());
-$('scl').onchange = $('scope').onchange = fmtSync;
+$('scl').onchange = $('scope').onchange = $('gtl').onchange = fmtSync;
 $('szW').oninput = $('szH').oninput = e => (szLink(e), expInfo(), expSave());
 $('szR').onchange = () => szLink();
 $('png').onclick = $('exp').onclick = openExport;
@@ -8433,7 +8844,7 @@ async function saveProject() {
       .trim()
       .replace(/\.cddraw$/i, '')
       .replace(/[\\/:*?"<>|]/g, '_') || 'drawing';
-  const ids = new Set(S.items.flatMap(imgIds));
+  const ids = new Set([...S.items, ...Object.values(S.tl.tr).flatMap(t => Object.values(t.kf).flatMap(k => k.it))].flatMap(imgIds));
   if (S.bgImg) ids.add(S.bgImg.id);
   const images = {};
   let miss = 0;
@@ -8622,6 +9033,7 @@ const PN = [
     ['bars', 'Thanh nổi (nhóm, điểm, khớp)', ['groupbar', 'nodebar', 'jointbar']],
     ['coord', 'Toạ độ con trỏ', ['coord']],
     ['anim', 'Hoạt hình', ['animp']],
+    ['timeline', 'Timeline', ['tlp']],
   ],
   MOVABLE = [...PN, ['zoom', 'Zoom', ['zoom']]],
   IN_RIGHT = ['layers', 'props', 'boolp'],
@@ -8778,6 +9190,398 @@ $('animm').onclick = () => {
   setPanelHid('anim', $('animp').classList.contains('hid') ? false : true);
   animSync();
 };
+// ===== Timeline kiểu Flash 8: keyframe, tween, onion skin, phát =====
+// Mỗi layer có thể có "track": các keyframe, mỗi keyframe giữ nguyên danh sách hình của layer ở khung đó.
+// Layer không có track = tĩnh qua mọi khung. S.items luôn chứa trạng thái của khung hiện tại (S.tl.cur).
+UIS.known ||= [];
+if (!UIS.known.includes('timeline')) {
+  UIS.known.push('timeline');
+  if (!UIS.hid.includes('timeline')) UIS.hid.push('timeline');
+  saveUI();
+}
+let tlRun = false,
+  tlRaf = 0,
+  tlAcc = 0,
+  tlLast = 0,
+  tlOc = null,
+  tlKey = '',
+  tlDrag = null;
+const tlClone = x => JSON.parse(JSON.stringify(x)),
+  TLK = tr => Object.keys(tr.kf).map(Number).sort((a, b) => a - b),
+  tlKeyAt = (tr, f) => TLK(tr).filter(n => n <= f).pop() ?? 0,
+  tlNext = (tr, k) => TLK(tr).find(n => n > k),
+  tlHas = () => Object.keys(S.tl.tr).length > 0;
+// ease kiểu Flash: dương = chậm dần về cuối, âm = nhanh dần
+function tlEase(t, e) {
+  e /= 100;
+  return e > 0 ? 1 - Math.pow(1 - t, 1 + e * 2) : e < 0 ? Math.pow(t, 1 - e * 2) : t;
+}
+function tlHex(c, t, d) {
+  const a = toHex(c),
+    b = toHex(d);
+  if (!a || !b) return c;
+  const v = i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t);
+  return '#' + [1, 3, 5].map(i => v(i).toString(16).padStart(2, '0')).join('');
+}
+// nội suy 2 hình cùng id: toạ độ, góc, độ trong, cỡ nét, màu
+function tlLerp(a, b, t) {
+  const o = tlClone(a);
+  if (Array.isArray(a.p) && Array.isArray(b.p) && a.p.length == b.p.length)
+    o.p = a.p.map((q, i) => (Array.isArray(q) ? q.map((v, j) => (typeof v == 'number' && typeof b.p[i]?.[j] == 'number' ? v + (b.p[i][j] - v) * t : v)) : q));
+  for (const k of ['r', 's', 'a', 'fa', 'sa', 'sh', 'gl', 'wg', 'fs'])
+    if (typeof a[k] == 'number' && typeof b[k] == 'number') o[k] = a[k] + (b[k] - a[k]) * t;
+  for (const k of ['c', 'f'])
+    if (typeof a[k] == 'string' && typeof b[k] == 'string' && a[k] != b[k]) o[k] = tlHex(a[k], t, b[k]);
+  return o;
+}
+// hình của track tr ở khung f (đã nội suy nếu đang trong khoảng tween)
+function tlResolve(tr, f) {
+  const k = tlKeyAt(tr, f),
+    K = tr.kf[k],
+    n = tlNext(tr, k);
+  if (K.tw && n != null && f > k) {
+    const t = tlEase((f - k) / (n - k), K.ez || 0),
+      bm = new Map(tr.kf[n].it.map(o => [o.id, o]));
+    return K.it.map(a => (bm.has(a.id) ? tlLerp(a, bm.get(a.id), t) : tlClone(a)));
+  }
+  return tlClone(K.it);
+}
+// nạp khung hiện tại vào S.items
+function tlLoad() {
+  const T = S.tl;
+  for (const id of Object.keys(T.tr)) {
+    const lid = +id,
+      arr = tlResolve(T.tr[id], T.cur);
+    arr.forEach(o => (o.l = lid));
+    S.items = S.items.filter(o => o.l != lid).concat(arr);
+  }
+}
+// ghi S.items của khung hiện tại ngược vào keyframe (sửa trong khoảng tween => tự tạo keyframe, như Flash)
+function tlStore() {
+  const T = S.tl;
+  if (!T || tlRun) return;
+  for (const id of Object.keys(T.tr)) {
+    const lid = +id,
+      tr = T.tr[id],
+      f = T.cur,
+      k = tlKeyAt(tr, f),
+      K = tr.kf[k],
+      live = S.items.filter(o => o.l == lid);
+    if (f > k && K.tw && tlNext(tr, k) != null) {
+      if (JSON.stringify(live) != JSON.stringify(tlResolve(tr, f))) tr.kf[f] = {it: tlClone(live), tw: K.tw, ez: K.ez || 0};
+    } else K.it = tlClone(live);
+  }
+}
+function tlGo(f) {
+  const T = S.tl,
+    id = sel?.id;
+  tlStore();
+  T.cur = Math.max(0, Math.min(T.len - 1, Math.round(f)));
+  tlLoad();
+  sel = id ? S.items.find(o => o.id == id) || null : null;
+  multi = [];
+  mq = null;
+  ns = -1;
+  propObj = undefined;
+  store();
+  draw();
+}
+function tlStop() {
+  if (!tlRun) return;
+  tlRun = false;
+  cancelAnimationFrame(tlRaf);
+  tlKey = '';
+  draw();
+}
+function tlPlay(on) {
+  on ??= !tlRun;
+  if (!on) return tlStop();
+  if (tlRun) return;
+  tlStore();
+  tlRun = true;
+  sel = null;
+  multi = [];
+  mq = null;
+  tlAcc = 0;
+  tlLast = performance.now();
+  const loop = now => {
+    if (!tlRun) return;
+    const T = S.tl;
+    tlAcc += (now - tlLast) / 1000;
+    tlLast = now;
+    const n = Math.floor(tlAcc * T.fps);
+    if (n) {
+      tlAcc -= n / T.fps;
+      let f = T.cur + n;
+      if (f >= T.len) {
+        if (T.loop) f %= T.len;
+        else {
+          f = T.len - 1;
+          T.cur = f;
+          tlLoad();
+          return tlStop();
+        }
+      }
+      T.cur = f;
+      tlLoad();
+      draw();
+    }
+    tlRaf = requestAnimationFrame(loop);
+  };
+  tlRaf = requestAnimationFrame(loop);
+  draw();
+}
+// hình của mọi layer đang hiện ở khung f (dùng cho onion skin)
+function tlItemsAt(f) {
+  const out = [];
+  for (const l of S.layers)
+    if (l.vis) {
+      const tr = S.tl.tr[l.id];
+      out.push(...(tr ? tlResolve(tr, f).map(o => ((o.l = l.id), o)) : S.items.filter(o => o.l == l.id)));
+    }
+  return out;
+}
+// onion skin: khung trước (đỏ) / sau (xanh) mờ dần
+function tlOnionDraw() {
+  const T = S.tl;
+  if (!T.onion || tlRun || !tlHas()) return;
+  tlOc ||= document.createElement('canvas');
+  if (tlOc.width != cv.width || tlOc.height != cv.height) (tlOc.width = cv.width), (tlOc.height = cv.height);
+  const c = tlOc.getContext('2d'),
+    d = devicePixelRatio;
+  for (let i = T.on; i >= 1; i--)
+    for (const sg of [-1, 1]) {
+      const f = T.cur + sg * i;
+      if (f < 0 || f >= T.len) continue;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, tlOc.width, tlOc.height);
+      c.setTransform(d * V.z, 0, 0, d * V.z, d * V.x, d * V.y);
+      tlItemsAt(f).forEach(o => paint(c, o));
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 0.34 / i;
+      g.filter = sg < 0 ? 'sepia(1) saturate(4) hue-rotate(-35deg)' : 'sepia(1) saturate(4) hue-rotate(80deg)';
+      g.drawImage(tlOc, 0, 0);
+      g.restore();
+    }
+}
+// thao tác khung trên layer hiện tại tại khung hiện tại
+function tlTrack(lid) {
+  const T = S.tl;
+  return (T.tr[lid] ||= {kf: {0: {it: tlClone(S.items.filter(o => o.l == lid)), tw: 0, ez: 0}}});
+}
+function tlOp(op) {
+  if (act) return;
+  tlStop();
+  const T = S.tl,
+    lid = S.cur,
+    f = T.cur,
+    b = snap();
+  tlStore();
+  const tr = tlTrack(lid),
+    ks = TLK(tr);
+  let msg = '';
+  if (op == 'kf') {
+    if (tr.kf[f]) msg = 'Khung này đã là keyframe';
+    else tr.kf[f] = {it: tlResolve(tr, f), tw: 0, ez: 0};
+  } else if (op == 'bk') {
+    tr.kf[f] = {it: [], tw: 0, ez: 0};
+    S.items = S.items.filter(o => o.l != lid);
+    sel = null;
+  } else if (op == 'clr') {
+    if (f == 0 || !tr.kf[f]) msg = 'Chọn một keyframe (không phải khung 1)';
+    else delete tr.kf[f];
+  } else if (op == 'ins') {
+    for (const n of ks.filter(n => n > f).reverse()) ((tr.kf[n + 1] = tr.kf[n]), delete tr.kf[n]);
+    if (f < T.len) T.len = Math.min(300, T.len + 1);
+  } else if (op == 'rem') {
+    if (tr.kf[f] && f > 0) delete tr.kf[f];
+    for (const n of ks.filter(n => n > f)) ((tr.kf[n - 1] = tr.kf[n]), delete tr.kf[n]);
+  } else if (op == 'tw') {
+    const k = tlKeyAt(tr, f),
+      K = tr.kf[k];
+    if (!K.tw && tlNext(tr, k) == null) msg = 'Cần có keyframe phía sau để tạo tween';
+    else K.tw = K.tw ? 0 : 1;
+  }
+  if (msg) {
+    toast(msg, true);
+    return;
+  }
+  S.items = S.items.filter(o => o.l != lid).concat(tlResolve(tr, f).map(o => ((o.l = lid), o)));
+  sel = null;
+  multi = [];
+  mq = null;
+  propObj = undefined;
+  tlKey = '';
+  commit(b);
+}
+const TLW = 14,
+  TLIC = {first: svgi('<path d="M5 5v14M9 5v14M19 6l-8 6 8 6z"/>'), prev: ICO.stepb, next: ICO.stepf, last: svgi('<path d="M19 5v14M15 5v14M5 6l8 6-8 6z"/>')};
+// vẽ lại lưới timeline khi cấu trúc đổi (khoá chuỗi nhỏ, không đụng đến nội dung hình)
+function tlRender() {
+  const P = $('tlp');
+  if (!P || P.classList.contains('hid')) return;
+  const T = S.tl,
+    key = [T.fps, T.len, T.cur, T.loop, T.onion, T.on, S.cur, tlRun, S.layers.map(l => l.id + l.name + l.vis).join(), Object.keys(T.tr).map(id => id + ':' + TLK(T.tr[id]).map(k => k + (T.tr[id].kf[k].tw ? 't' : '') + (T.tr[id].kf[k].it.length ? '' : 'b')).join('.')).join(';')].join('|');
+  if (key == tlKey) return;
+  tlKey = key;
+  $('tlPlay').innerHTML = tlRun ? ICO.pause : ICO.play;
+  $('tlPos').value = 'Khung ' + (T.cur + 1) + ' / ' + T.len + ' · ' + (T.cur / T.fps).toFixed(2) + 's';
+  if (document.activeElement != $('tlFps')) $('tlFps').value = T.fps;
+  if (document.activeElement != $('tlLen')) $('tlLen').value = T.len;
+  $('tlLoop').checked = !!T.loop;
+  $('tlOn').checked = !!T.onion;
+  if (document.activeElement != $('tlOnN')) $('tlOnN').value = T.on;
+  const tr0 = T.tr[S.cur],
+    K0 = tr0 && tr0.kf[tlKeyAt(tr0, T.cur)];
+  $('tlTw').classList.toggle('on', !!K0?.tw);
+  if (document.activeElement != $('tlEz')) ($('tlEz').value = K0?.ez || 0), ($('tlEzO').value = K0?.ez || 0);
+  const R = $('tlrows'),
+    W = T.len * TLW,
+    old = $('tlgrid').scrollLeft;
+  R.innerHTML = '';
+  R.style.width = 120 + W + 'px';
+  const rul = document.createElement('div');
+  rul.className = 'tlrow rul';
+  rul.innerHTML = '<div class="tlname" style="cursor:default"></div>';
+  const rc = document.createElement('div');
+  rc.className = 'tlrul';
+  rc.style.width = W + 'px';
+  for (let i = 0; i < T.len; i++) if (i % 5 == 4 || i == 0) rc.insertAdjacentHTML('beforeend', '<span style="left:' + i * TLW + 'px">' + (i + 1) + '</span>');
+  rc.dataset.rul = 1;
+  rul.append(rc);
+  R.append(rul);
+  for (const l of [...S.layers].reverse()) {
+    const row = document.createElement('div'),
+      nm = document.createElement('div'),
+      cells = document.createElement('div'),
+      tr = T.tr[l.id];
+    row.className = 'tlrow';
+    nm.className = 'tlname' + (l.id == S.cur ? ' cur' : '');
+    nm.dataset.l = l.id;
+    nm.innerHTML = '<i data-eye="' + l.id + '">' + (l.vis ? ICO.eye : ICO.eyeoff) + '</i>';
+    nm.append(document.createTextNode(l.name));
+    cells.className = 'tlcells five';
+    cells.style.width = W + 'px';
+    cells.dataset.l = l.id;
+    const ks = tr ? TLK(tr) : [0];
+    ks.forEach((k, i) => {
+      const n = ks[i + 1] ?? T.len,
+        K = tr?.kf[k],
+        sp = document.createElement('div'),
+        kd = document.createElement('div');
+      sp.className = 'sp' + (K?.tw && ks[i + 1] != null ? ' tw' : '') + (tr && n > k + 1 || (tr && ks[i + 1] == null) ? ' end' : '');
+      sp.style.left = k * TLW + 'px';
+      sp.style.width = Math.max(1, n - k) * TLW - 1 + 'px';
+      kd.className = 'kd' + (K && !K.it.length ? ' bk' : '') + (tr ? '' : ' virt');
+      kd.style.left = k * TLW + 'px';
+      cells.append(sp, kd);
+    });
+    if (l.id == S.cur) cells.insertAdjacentHTML('beforeend', '<div class="sel" style="left:' + T.cur * TLW + 'px;width:' + TLW + 'px"></div>');
+    row.append(nm, cells);
+    R.append(row);
+  }
+  const hd = document.createElement('div');
+  hd.id = 'tlhead';
+  hd.style.left = T.cur * TLW + 'px';
+  R.append(hd);
+  $('tlgrid').scrollLeft = old;
+  if (tlRun) {
+    const g2 = $('tlgrid'),
+      x = T.cur * TLW;
+    if (x < g2.scrollLeft || x > g2.scrollLeft + g2.clientWidth - 160) g2.scrollLeft = Math.max(0, x - 40);
+  }
+}
+const tlFrameAt = (el, e) => Math.max(0, Math.min(S.tl.len - 1, Math.floor((e.clientX - el.getBoundingClientRect().left) / TLW)));
+$('tlrows').addEventListener('pointerdown', e => {
+  const eye = e.target.closest('[data-eye]');
+  if (eye) {
+    const b = snap(),
+      l = S.layers.find(q => q.id == eye.dataset.eye);
+    l.vis = !l.vis;
+    return commit(b);
+  }
+  const nm = e.target.closest('.tlname[data-l]');
+  if (nm) {
+    tlStop();
+    S.cur = +nm.dataset.l;
+    sel = null;
+    tlKey = '';
+    store();
+    draw();
+    return showColor();
+  }
+  const cl = e.target.closest('.tlcells'),
+    rl = e.target.closest('.tlrul');
+  if (!cl && !rl) return;
+  tlStop();
+  if (cl && S.cur != +cl.dataset.l) {
+    S.cur = +cl.dataset.l;
+    sel = null;
+    showColor();
+  }
+  tlDrag = cl || rl;
+  tlDrag.setPointerCapture(e.pointerId);
+  tlGo(tlFrameAt(tlDrag, e));
+});
+$('tlrows').addEventListener('pointermove', e => {
+  if (tlDrag) {
+    const f = tlFrameAt(tlDrag, e);
+    if (f != S.tl.cur) tlGo(f);
+  }
+});
+$('tlrows').addEventListener('pointerup', () => (tlDrag = null));
+const tlBtn = (id, ic, fn) => {
+  if (ic) $(id).innerHTML = ic;
+  $(id).onclick = fn;
+};
+tlBtn('tlFirst', TLIC.first, () => (tlStop(), tlGo(0)));
+tlBtn('tlPrev', TLIC.prev, () => (tlStop(), tlGo(S.tl.cur - 1)));
+tlBtn('tlPlay', ICO.play, () => tlPlay());
+tlBtn('tlNext', TLIC.next, () => (tlStop(), tlGo(S.tl.cur + 1)));
+tlBtn('tlLast', TLIC.last, () => (tlStop(), tlGo(S.tl.len - 1)));
+tlBtn('tlKf', 0, () => tlOp('kf'));
+tlBtn('tlBk', 0, () => tlOp('bk'));
+tlBtn('tlIns', 0, () => tlOp('ins'));
+tlBtn('tlRem', 0, () => tlOp('rem'));
+tlBtn('tlClr', 0, () => tlOp('clr'));
+tlBtn('tlTw', 0, () => tlOp('tw'));
+const tlSet = fn => {
+  const b = snap();
+  fn(S.tl);
+  norm();
+  tlKey = '';
+  commit(b);
+};
+$('tlFps').onchange = () => tlSet(T => (T.fps = +$('tlFps').value));
+$('tlLen').onchange = () => tlSet(T => (T.len = +$('tlLen').value));
+$('tlLoop').onchange = () => tlSet(T => (T.loop = $('tlLoop').checked ? 1 : 0));
+$('tlOn').onchange = () => tlSet(T => (T.onion = $('tlOn').checked ? 1 : 0));
+$('tlOnN').onchange = () => tlSet(T => (T.on = +$('tlOnN').value));
+$('tlEz').oninput = () => {
+  const tr = S.tl.tr[S.cur];
+  if (!tr) return;
+  $('tlEzO').value = $('tlEz').value;
+  const b = snap();
+  tr.kf[tlKeyAt(tr, S.tl.cur)].ez = +$('tlEz').value;
+  commit(b);
+};
+cv.addEventListener('pointerdown', () => tlRun && tlStop(), true);
+$('tlm').onclick = () => {
+  closePops();
+  setPanelHid('timeline', $('tlp').classList.contains('hid') ? false : true);
+  tlKey = '';
+  tlRender();
+};
+// phím tắt kiểu Flash (chỉ khi timeline đang hiện): F5 chèn khung, Shift+F5 xoá khung, F6 keyframe, Shift+F6 xoá keyframe, F7 keyframe trống, Enter phát, ,/. lùi/tiến
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea') || document.querySelector('dialog[open]') || $('tlp').classList.contains('hid') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(),
+    m = {f5: e.shiftKey ? 'rem' : 'ins', f6: e.shiftKey ? 'clr' : 'kf', f7: 'bk'}[k];
+  if (m) return (e.preventDefault(), tlOp(m));
+  if (k == 'enter') return (e.preventDefault(), tlPlay());
+  if (k == ',' || k == '.') return (e.preventDefault(), tlStop(), tlGo(S.tl.cur + (k == ',' ? -1 : 1)));
+});
 const GRIPS = [];
 for (const [key, , ids] of MOVABLE)
   for (const id of ids) {
